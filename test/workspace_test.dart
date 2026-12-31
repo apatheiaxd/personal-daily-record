@@ -382,8 +382,8 @@ void main() {
   test('pool tips lengkap dan tak ada yang kembar', () {
     // 115 sampai 7.6.1. 8.0.0 (aplikasi tinggal Catatan) membuang tips
     // Workspace, Koleksi, Sholat, Personalitas, dan pengingat, menulis ulang
-    // satu tips cadangan, dan menyisakan 38.
-    expect(Tips.jumlah, 38, reason: 'jumlah tips berubah tanpa disengaja');
+    // satu tips cadangan, dan menyisakan 38. 9.4.2 menambah tips halaman web: 50.
+    expect(Tips.jumlah, 50, reason: 'jumlah tips berubah tanpa disengaja');
     expect(
       Tips.semua.toSet().length,
       Tips.jumlah,
@@ -398,12 +398,19 @@ void main() {
     // sama sekali.
     for (final g in [
       Tips.penggunaan,
+      Tips.web,
       Tips.harian,
       Tips.keamanan,
       Tips.cadangan,
       Tips.santai,
     ]) {
       expect(g, isNotEmpty);
+    }
+  });
+
+  test('keterangan nama aplikasi tetap: itu arti Personal Daily Record', () {
+    for (final p in ['lib/screens/pembuka.dart', 'lib/shell.dart']) {
+      expect(File(p).readAsStringSync(), contains("'Catatan harian pribadi'"), reason: p);
     }
   });
 
@@ -4606,11 +4613,11 @@ menghapusnya sendiri lewat file manager kapan saja.
       expect(backup, isNot(contains('bacaKoleksiMentah')));
     });
 
-    test('V8-4 versi 9.4.0+28 di pubspec dan About; riwayat 9.4.0 paling '
+    test('V8-4 versi 9.4.2+30 di pubspec dan About; riwayat 9.4.2 paling '
         'atas', () {
-      expect(baca('pubspec.yaml'), contains('version: 9.4.0+28'));
-      expect(kVersi, '9.4.0');
-      expect(kRiwayat.first.$1, '9.4.0');
+      expect(baca('pubspec.yaml'), contains('version: 9.4.2+30'));
+      expect(kVersi, '9.4.2');
+      expect(kRiwayat.first.$1, '9.4.2');
     });
 
     test('V8-5 Android: receiver pengingat, sholat, task, dan boot dicabut; '

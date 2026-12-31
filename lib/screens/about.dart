@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faq.dart';
 import '../theme.dart';
 
-const kVersi = '9.4.0';
+const kVersi = '9.4.2';
 
 /// Riwayat versi, terbaru di atas.
 ///
@@ -13,6 +13,16 @@ const kVersi = '9.4.0';
 /// BERUBAH DARI SISI PEMAKAI — termasuk bug, karena bug yang disembunyikan
 /// membuat orang mengira dirinya yang salah pakai.
 const kRiwayat = <(String, String, List<String>)>[
+  // 9.4.2: teks yang ketinggalan dari 9.4.0. 9.4.1 hanya sempat jadi berkas.
+  (
+    '9.4.2',
+    'Teks layar pembuka mengikuti isi aplikasi yang sekarang',
+    [
+      'tips di layar pembuka sekarang juga menjelaskan halaman web, sinkron, '
+          'dan menulis tanpa sinyal. Dua tips yang sudah tidak benar diganti',
+      'penjelasan di About ikut diperbarui',
+    ],
+  ),
   // 9.4.0: sebelas fitur sejak 8.3.2 (8.3 ke 8.9, lalu 9.0 sampai 9.4).
   (
     '9.4.0',
@@ -1074,10 +1084,10 @@ class AboutScreen extends StatelessWidget {
                 Text('Personal Daily Record', style: kJudul),
                 const SizedBox(height: 6),
                 Text(
-                  'Catatan harian pribadi berbasis block. Semuanya tersimpan '
-                  'di HP ini. Yang memakai internet hanya rekam lokasi, AI, '
-                  'dan pembaruan, dan ketiganya mati sampai kamu mengaturnya '
-                  'di Settings.',
+                  'Catatan harian pribadi. Blok Catatan tersimpan '
+                  'di HP ini dan jalan tanpa internet. Halaman web, sinkron, '
+                  'rekam lokasi, dan pembaruan mulai bekerja sesudah kamu '
+                  'masuk, dan AI sesudah kamu mengisi kuncinya di Settings.',
                   style: kIsi,
                 ),
                 const SizedBox(height: 18),

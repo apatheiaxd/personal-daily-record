@@ -11,7 +11,7 @@
 library;
 
 class Tips {
-  /// Cara memakai aplikasinya. Sejak 8.0.0 tinggal Catatan.
+  /// Cara memakai Catatan.
   static const penggunaan = <String>[
     'Catatan bisa menjadi jurnal sekaligus kalkulator.',
     'Ketik `25rb + 30rb` di Catatan untuk menghitung nominal dengan cepat.',
@@ -25,11 +25,27 @@ class Tips {
     'Kamera di blok Catatan: papan tulis dulu, salin belakangan.',
   ];
 
+  /// Halaman dari web dan sinkronnya (sejak 9.4.0).
+  static const web = <String>[
+    'Masuk sekali dengan kode WhatsApp, lalu semua halaman web ada di sidebar.',
+    'Kalender punya dua muka: Event untuk rencana, Catatan untuk yang sudah terjadi.',
+    'Usap Kalender ke kiri atau kanan untuk pindah minggu.',
+    'Blok Catatan disamakan dengan web selama aplikasi terbuka.',
+    'Satu blok ditulis di HP dan web sekaligus? Tidak ada yang ditimpa. Tulisan HP jadi blok baru.',
+    'Tidak ada sinyal? Tulis saja. Dikirim begitu tersambung lagi.',
+    'Rekaman, foto, dan dokumen menunggu Wi-Fi. Bisa diubah di Pengaturan web.',
+    'Blok yang dihapus di web cuma ditandai di HP. Kamu yang memutuskan.',
+    'Halaman yang pertama terbuka bisa kamu pilih di Pengaturan web.',
+    'Berkas transkrip bisa dimasukkan dari halaman Rekaman.',
+  ];
+
   static const harian = <String>[
     'Ada ide yang belum sempat kamu tulis? Buka Catatan.',
     'Jangan biarkan sesuatu yang penting hanya tinggal di kepala.',
     'Tulis apa yang harus dilakukan sebelum memikirkan bagaimana melakukannya.',
     'Rekaman kuliah tadi sudah diberi nama bloknya?',
+    'Sudah lihat Kalender hari ini?',
+    'Tutup harimu dengan satu menit di Evaluasi.',
   ];
 
   static const keamanan = <String>[
@@ -47,7 +63,7 @@ class Tips {
     'Backup sebelum melakukan perubahan besar.',
     'Folder blok Catatan boleh kamu atur sendiri. Folder Data jangan disentuh.',
     'Simpan backup di tempat yang berbeda dari HP ini.',
-    'Data yang tidak dibackup tidak bisa dipulihkan dari udara.',
+    'Yang belum tersinkron dan belum dibackup tidak punya salinan di mana pun.',
     'Berkas yang kamu salin sendiri ke folder blok akan ikut terbaca.',
     'Entri yang berkasnya sudah kamu pindah tak akan tertinggal jadi baris mati.',
     'Folder Data/Arsip-lama boleh kamu hapus sendiri, atau lewat tombol Bersihkan file lama di Settings.',
@@ -60,7 +76,7 @@ class Tips {
     'Satu langkah kecil tetap sebuah langkah.',
     'Kamu tidak harus menyelesaikan semuanya hari ini.',
     'Kalau layar ini terlalu lama, berarti sesuatu sedang dihitung.',
-    'Tenang. Data kamu sedang tidak ke mana-mana.',
+    'Tenang. Tulisanmu selalu disimpan di HP lebih dulu.',
     'Jangan khawatir, ini bukan loading Windows XP.',
     'Siap untuk hari ini?',
   ];
@@ -68,6 +84,7 @@ class Tips {
   /// Seluruh tips dalam satu daftar datar.
   static const semua = <String>[
     ...penggunaan,
+    ...web,
     ...harian,
     ...keamanan,
     ...cadangan,

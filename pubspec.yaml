@@ -42,7 +42,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # ke 8.3.0, lalu dua perbaikan Catatan (31 Des 2026). versionCode naik ke 27.
 # 9.4.0: 8.3.2 naik ke 8.9 lalu 9.0 sampai 9.4 oleh sebelas fitur (halaman web
 # dan sinkron, 31 Des 2026). versionCode naik ke 28.
-version: 9.4.0+28
+# 9.4.2: perbaikan teks (9.4.1+29 tidak diterbitkan). versionCode naik ke 30.
+version: 9.4.2+30
 
 environment:
   sdk: ^3.12.2

@@ -9,8 +9,8 @@ import '../tips.dart';
 ///
 /// ## Kenapa ada, padahal tak ada yang benar-benar dimuat
 ///
-/// Aplikasi ini seluruhnya lokal; membaca state dan isi Quote/FYI selesai dalam
-/// hitungan puluhan milidetik. Jadi bilah ini **tidak menunggu apa pun** — ia
+/// Membaca state selesai dalam hitungan puluhan milidetik, dan sinkron dengan
+/// web berjalan sendiri tanpa ditunggu. Jadi bilah ini **tidak menunggu apa pun** — ia
 /// jeda yang sengaja diadakan.
 ///
 /// Alasannya bukan meniru game, melainkan ini: satu-satunya tempat yang pasti
@@ -91,14 +91,15 @@ class _PembukaScreenState extends State<PembukaScreen>
 
   /// Pemilihan yang ADIL antar golongan.
   ///
-  /// Kalau diambil acak dari daftar datar, golongan terbesar (penggunaan, 20
-  /// entri) muncul empat kali lebih sering daripada yang terkecil (isi, 5
-  /// entri) — dan pemakai akan merasa aplikasi cuma punya tips itu-itu saja.
+  /// Kalau diambil acak dari daftar datar, golongan besar muncul jauh lebih
+  /// sering daripada yang kecil, dan pemakai akan merasa aplikasi cuma punya
+  /// tips itu-itu saja.
   /// Golongan dipilih dulu, baru isinya.
   String _pilih() {
     final acak = Random();
     const golongan = [
       Tips.penggunaan,
+      Tips.web,
       Tips.harian,
       Tips.keamanan,
       Tips.cadangan,
@@ -169,6 +170,8 @@ class _PembukaScreenState extends State<PembukaScreen>
             Text('Personal Daily Record',
                 style: kJudul, textAlign: TextAlign.center),
             const SizedBox(height: 6),
+            // Arti dari nama aplikasinya, jadi tidak ikut berubah saat fitur
+            // bertambah.
             Text('Catatan harian pribadi', style: kRedup),
           ],
         ),
