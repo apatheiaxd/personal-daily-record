@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../kunci.dart';
 import '../lokasi.dart';
+import '../server.dart';
 import '../theme.dart';
 import 'faq.dart';
+import 'web/masuk.dart';
 
 /// Rekam lokasi: menyambungkan HP, izinnya, jeda, dan selang.
 ///
@@ -23,14 +25,9 @@ class LokasiScreen extends StatefulWidget {
 
 class _LokasiScreenState extends State<LokasiScreen>
     with WidgetsBindingObserver {
-  late final _alamat = TextEditingController(text: widget.alamatBawaan);
-  final _nomor = TextEditingController();
-  final _kode = TextEditingController();
-
   KeadaanLokasi k = const KeadaanLokasi();
   bool memuat = true;
   bool sibuk = false;
-  bool kodeDiminta = false;
   ({String teks, bool galat})? kabar;
   Timer? _detak;
 
@@ -50,9 +47,6 @@ class _LokasiScreenState extends State<LokasiScreen>
   void dispose() {
     _detak?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _alamat.dispose();
-    _nomor.dispose();
-    _kode.dispose();
     super.dispose();
   }
 
@@ -101,22 +95,10 @@ class _LokasiScreenState extends State<LokasiScreen>
     }
   }
 
-  Future<void> _mintaKode() => _jalankan(() async {
-    await SambungLokasi(rapikanAlamat(_alamat.text)).mintaKode(_nomor.text);
-    kodeDiminta = true;
-    return Lokasi.keadaan();
-  }, beres: 'Kodenya dikirim lewat WhatsApp.');
-
-  Future<void> _sambungkan() => _jalankan(() async {
-    final alamat = rapikanAlamat(_alamat.text);
-    final token = await SambungLokasi(
-      alamat,
-    ).tukar(_nomor.text, _kode.text, k.namaHp);
-    final baru = await Lokasi.sambung(alamat, token);
-    kodeDiminta = false;
-    _kode.clear();
-    return baru;
-  }, beres: 'HP ini tersambung. Lanjutkan dengan izin di bawah.');
+  Future<void> _sambungkan() => _jalankan(
+    () => sambungkanLokasi(k.namaHp),
+    beres: 'HP ini tersambung. Lanjutkan dengan izin di bawah.',
+  );
 
   /// Dialog dan layar izin milik Android membuat aplikasi dilaporkan
   /// ditinggalkan; tanpa penjaga ini kembali dari sana berarti terkunci lagi.
@@ -188,8 +170,8 @@ class _LokasiScreenState extends State<LokasiScreen>
         children: [
           Text(
             'Mencatat di mana kamu berada, terus-menerus, juga saat aplikasi '
-            'ditutup. Lokasinya dikirim ke servermu. Catatan, rekaman, foto, '
-            'dan dokumen tidak ikut terkirim.',
+            'ditutup. Lokasinya dikirim ke servermu, dan muncul di Kalender '
+            'serta Hari ini.',
             style: kIsi,
           ),
           const TautanFaq('rekam-lokasi', label: 'Apa saja yang dikirim?'),
@@ -198,74 +180,17 @@ class _LokasiScreenState extends State<LokasiScreen>
     ),
     jarakSeksi,
     Seksi('Sambungkan HP'),
-    Paper(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.alamatBawaan.isEmpty) ...[
-            _isian(
-              _alamat,
-              'Alamat server',
-              petunjuk: 'https://',
-              jenis: TextInputType.url,
-            ),
-            const SizedBox(height: 12),
-          ],
-          _isian(
-            _nomor,
-            'Nomor WhatsApp',
-            petunjuk: '08...',
-            jenis: TextInputType.phone,
-          ),
-          const SizedBox(height: 12),
-          Tombol(
-            kodeDiminta ? 'Kirim ulang kode' : 'Kirim kode',
-            ikon: Icons.sms_outlined,
-            utama: !kodeDiminta,
-            sibuk: sibuk && !kodeDiminta,
-            onTap: sibuk ? null : _mintaKode,
-          ),
-          if (kodeDiminta) ...[
-            const SizedBox(height: 18),
-            _isian(
-              _kode,
-              'Kode 6 angka',
-              jenis: TextInputType.number,
-            ),
-            const SizedBox(height: 12),
-            Tombol(
-              'Sambungkan',
-              ikon: Icons.link_rounded,
-              utama: true,
-              sibuk: sibuk,
-              onTap: sibuk ? null : _sambungkan,
-            ),
-          ],
-        ],
-      ),
-    ),
+    if (Server.masuk)
+      Tombol(
+        'Sambungkan',
+        ikon: Icons.link_rounded,
+        utama: true,
+        sibuk: sibuk,
+        onTap: sibuk ? null : _sambungkan,
+      )
+    else
+      KartuMasuk(alamatBawaan: widget.alamatBawaan, sesudah: _sambungkan),
   ];
-
-  Widget _isian(
-    TextEditingController c,
-    String label, {
-    String? petunjuk,
-    TextInputType? jenis,
-  }) => TextField(
-    controller: c,
-    style: kIsi,
-    keyboardType: jenis,
-    autocorrect: false,
-    decoration: InputDecoration(
-      labelText: label,
-      labelStyle: kLabel,
-      hintText: petunjuk,
-      hintStyle: kRedup,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(C.radius * 0.6),
-      ),
-    ),
-  );
 
   // ── sudah tersambung ────────────────────────────────────────────────────
 

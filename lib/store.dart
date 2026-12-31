@@ -1222,6 +1222,9 @@ class Store {
   /// hanya ditulis ulang kalau teksnya berubah (nama atau status block).
   static final Map<String, String> _readmeTertulis = {};
 
+  /// Dipasang `Sinkron`: ada yang berubah, jadi web perlu menyusul.
+  static void Function()? sesudahSimpan;
+
   /// Semua penyimpanan antre di sini, satu per satu. Dua penyimpanan yang
   /// berjalan bersamaan akan menulis berkas `.tmp` yang sama.
   static Future<void> _antreanSimpan = Future<void>.value();
@@ -1250,6 +1253,7 @@ class Store {
   static Future<void> save(AppState s) {
     final akar = _dir();
     final kerja = _antreanSimpan.then((_) => _simpan(s, akar));
+    sesudahSimpan?.call();
     _antreanSimpan = kerja.catchError((_) {});
     return kerja;
   }

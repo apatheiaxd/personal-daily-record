@@ -14,6 +14,8 @@ import 'screens/kunci.dart';
 import 'screens/pembuka.dart';
 import 'shell.dart';
 import 'rekam.dart';
+import 'server.dart';
+import 'sinkron.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -102,6 +104,10 @@ Future<void> mulaiAplikasi(AppState state) async {
   Personal.terapkan();
 
   await AI.muat();
+  await Server.muat();
+  // Sesudah semua sapuan di atas, supaya yang dikirim adalah daftar yang
+  // sudah rapi. Tidak ditunggu, dan diam kalau HP ini belum masuk ke web.
+  unawaited(Sinkron.pasang(state));
   // Tidak ditunggu: menghidupkan lagi perekam lokasi yang sempat dimatikan
   // sistem tak boleh menahan layar pertama. Tidak berbuat apa-apa kalau HP ini
   // belum disambungkan.

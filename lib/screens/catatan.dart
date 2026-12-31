@@ -11,6 +11,8 @@ import '../berkas.dart';
 import '../foto.dart' as kam;
 import '../kunci.dart';
 import '../rekam.dart';
+import '../server.dart';
+import '../sinkron.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'izin.dart';
@@ -87,6 +89,7 @@ class _CatatanScreenState extends State<CatatanScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Sinkron.berubah.addListener(_dariWeb);
     // Disambung dulu, baru disapu: blok yang sedang direkam ditemukan
     // [_sambungUlang] dan harus dikecualikan dari sapuan.
     _sambungUlang().whenComplete(_sapuFolderHilang);
@@ -95,10 +98,38 @@ class _CatatanScreenState extends State<CatatanScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Sinkron.berubah.removeListener(_dariWeb);
     _detak?.cancel();
     _detakMain?.cancel();
     _teksNama.dispose();
     super.dispose();
+  }
+
+  void _dariWeb() {
+    if (mounted) setState(() {});
+  }
+
+  /// Berkas web yang sedang diunduh, dan majunya.
+  final _unduh = <int, double>{};
+
+  Future<void> _ambilWeb(Catatan c, BerkasWeb b) async {
+    if (_unduh.containsKey(b.id)) return;
+    setState(() => _unduh[b.id] = 0);
+    try {
+      await Sinkron.ambil(
+        widget.state,
+        c,
+        b,
+        maju: (n) {
+          if (mounted) setState(() => _unduh[b.id] = n);
+        },
+      );
+    } on GalatServer catch (e) {
+      _kabar(e.pesan);
+    } catch (_) {
+      _kabar('Berkasnya tidak bisa disimpan. Cek ruang HP.');
+    }
+    if (mounted) setState(() => _unduh.remove(b.id));
   }
 
   /// Perekam hidup lebih lama daripada layar ini; layar ini harus mengejarnya.
@@ -322,6 +353,7 @@ class _CatatanScreenState extends State<CatatanScreen>
       ),
     );
     if (ya != true) return;
+    await Sinkron.tandaiHapusBlok(c.id);
     final gagal = await Store.hapusBerkasBlok(widget.state, c);
     widget.state.catatan.removeWhere((e) => e.id == c.id);
     await _simpan();
@@ -587,7 +619,7 @@ class _CatatanScreenState extends State<CatatanScreen>
         backgroundColor: C.paper,
         title: Text('Hapus foto?', style: kSub),
         content: Text(
-          'Berkasnya ikut terhapus dari penyimpanan.',
+          'Berkasnya ikut terhapus dari penyimpanan${_jugaDiWeb(c, f.id)}.',
           style: kRedup.copyWith(height: 1.5),
         ),
         actions: [
@@ -603,6 +635,7 @@ class _CatatanScreenState extends State<CatatanScreen>
       ),
     );
     if (ya != true) return;
+    await Sinkron.tandaiHapusBerkas(c.id, f.id);
     await Rekam.hapusBerkas(f.berkas);
     c.foto.removeWhere((e) => e.id == f.id);
     c.ubahAt = DateTime.now().millisecondsSinceEpoch;
@@ -707,7 +740,7 @@ class _CatatanScreenState extends State<CatatanScreen>
         backgroundColor: C.paper,
         title: Text('Hapus rekaman?', style: kSub),
         content: Text(
-          '"${r.nama}" (${r.durasi}) dihapus permanen.',
+          '"${r.nama}" (${r.durasi}) dihapus permanen${_jugaDiWeb(c, r.id)}.',
           style: kRedup.copyWith(height: 1.5),
         ),
         actions: [
@@ -728,6 +761,7 @@ class _CatatanScreenState extends State<CatatanScreen>
       _detakMain?.cancel();
       mainId = null;
     }
+    await Sinkron.tandaiHapusBerkas(c.id, r.id);
     await Rekam.hapusBerkas(r.berkas);
     c.rekaman.removeWhere((e) => e.id == r.id);
     c.ubahAt = DateTime.now().millisecondsSinceEpoch;
@@ -793,6 +827,7 @@ class _CatatanScreenState extends State<CatatanScreen>
     final merekam = blokRekam == c.id;
     final buka = _terbuka.contains(c.id);
     final bukaFoto = _terbukaFoto.contains(c.id);
+    final tautan = Server.masuk ? Sinkron.tautan(c.id) : null;
     final hasil = Hitung.baca(c.isi);
     final cuplikan = c.isi
         .split('\n')
@@ -1009,6 +1044,11 @@ class _CatatanScreenState extends State<CatatanScreen>
               const SizedBox(height: 10),
               for (final l in c.lampiran.reversed) _barisLampiran(c, l),
             ],
+            if (tautan != null && tautan.web.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final b in tautan.web) _barisWeb(c, b),
+            ],
+            if (tautan?.hilang ?? false) _hilangDiWeb(c),
 
             // Bentuk pohon TETAP: AnimatedSize selalu ada, yang berganti cuma
             // anaknya (invarian I2).
@@ -1140,7 +1180,7 @@ class _CatatanScreenState extends State<CatatanScreen>
         backgroundColor: C.paper,
         title: Text('Hapus berkas?', style: kSub),
         content: Text(
-          '"${l.nama}" dihapus permanen dari penyimpanan.',
+          '"${l.nama}" dihapus permanen dari penyimpanan${_jugaDiWeb(c, l.id)}.',
           style: kRedup.copyWith(height: 1.5),
         ),
         actions: [
@@ -1156,11 +1196,91 @@ class _CatatanScreenState extends State<CatatanScreen>
       ),
     );
     if (ya != true) return;
+    await Sinkron.tandaiHapusBerkas(c.id, l.id);
     await Rekam.hapusBerkas(l.berkas);
     c.lampiran.removeWhere((e) => e.id == l.id);
     c.ubahAt = DateTime.now().millisecondsSinceEpoch;
     await _simpan();
   }
+
+  static String _jugaDiWeb(Catatan c, String idBerkas) {
+    final b = Sinkron.tautan(c.id)?.berkas[idBerkas];
+    return Server.masuk && b?.server != null && !b!.hilang ? ', juga di web' : '';
+  }
+
+  /// Berkas yang ditambahkan lewat web. Diunduh hanya kalau diminta: rekaman
+  /// bisa ratusan MB.
+  Widget _barisWeb(Catatan c, BerkasWeb b) {
+    final maju = _unduh[b.id];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _ambilWeb(c, b),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_outlined, size: 18, color: C.biru),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                b.nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kIsi,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              maju == null ? BerkasMasuk.ukuranTeks(b.ukuran) : '${(maju * 100).round()}%',
+              style: kLabel,
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              maju == null ? Icons.download_rounded : Icons.hourglass_empty_rounded,
+              size: 16,
+              color: C.samar,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Blok yang dihapus di web tidak dihapus di sini tanpa ditanya.
+  Widget _hilangDiWeb(Catatan c) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Sudah dihapus di web', style: kLabel.copyWith(color: C.oranye)),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _TombolKecil(
+                label: 'Hapus di HP',
+                ikon: Icons.delete_outline_rounded,
+                sibuk: false,
+                onTap: () => _hapusBlok(c),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _TombolKecil(
+                label: 'Kirim lagi',
+                ikon: Icons.cloud_upload_outlined,
+                sibuk: false,
+                onTap: () async {
+                  await Sinkron.kirimLagi(c.id);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Widget _baris(Catatan c, Rekaman r) {
     final main = mainId == r.id;
@@ -1491,10 +1611,14 @@ String teksHapusBlok(Catatan c) {
     if (c.foto.isNotEmpty) '${c.foto.length} foto',
     if (c.lampiran.isNotEmpty) '${c.lampiran.length} dokumen',
   ];
+  final t = Sinkron.tautan(c.id);
+  final web = Server.masuk && t?.server != null && !t!.hilang
+      ? ' Blok ini juga dihapus dari web.'
+      : '';
   return isi.isEmpty
-      ? '"${c.tajuk}" beserta catatannya dihapus permanen.'
+      ? '"${c.tajuk}" beserta catatannya dihapus permanen.$web'
       : '"${c.tajuk}" dihapus permanen beserta ${isi.join(', ')}. Berkasnya '
-            'ikut terhapus dari HP dan tidak bisa dikembalikan.';
+            'ikut terhapus dari HP dan tidak bisa dikembalikan.$web';
 }
 
 /// Rekaman sedang ditulis ke folder [c]? Ditanyakan ke layanan perekamnya.
@@ -1536,6 +1660,7 @@ class _EditorCatatanState extends State<EditorCatatan> {
   @override
   void initState() {
     super.initState();
+    Sinkron.dibuka.add(widget.catatan.id);
     hasil = Hitung.baca(_isi.text);
     _isi.addListener(() {
       final baru = Hitung.baca(_isi.text);
@@ -1545,6 +1670,9 @@ class _EditorCatatanState extends State<EditorCatatan> {
 
   @override
   void dispose() {
+    // Yang ditulis web selama blok ini terbuka disusul sekarang.
+    Sinkron.dibuka.remove(widget.catatan.id);
+    Sinkron.minta();
     _judul.dispose();
     _isi.dispose();
     _fokusIsi.dispose();
@@ -1641,6 +1769,7 @@ class _EditorCatatanState extends State<EditorCatatan> {
       ),
     );
     if (ya != true || !mounted) return;
+    await Sinkron.tandaiHapusBlok(c.id);
     await Store.hapusBerkasBlok(widget.state, c);
     widget.state.catatan.removeWhere((e) => e.id == c.id);
     await Store.save(widget.state);

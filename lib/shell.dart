@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'lokasi.dart';
@@ -9,16 +11,25 @@ import 'screens/catatan.dart';
 import 'screens/pembaruan.dart';
 import 'screens/settings.dart';
 import 'screens/storage.dart';
+import 'screens/web/chat.dart';
+import 'screens/web/evaluasi.dart';
+import 'screens/web/hari.dart';
+import 'screens/web/jurnal.dart';
+import 'screens/web/kalender.dart';
+import 'screens/web/rekaman.dart';
+import 'screens/web/setelan.dart';
+import 'screens/web/umum.dart' show Lencana;
+import 'server.dart';
+import 'sinkron.dart';
 import 'store.dart';
 import 'theme.dart';
 
-/// Kerangka aplikasi: SATU halaman, Catatan.
+/// Kerangka aplikasi: Catatan, ditambah halaman yang datanya dari web.
 ///
-/// Sejak 8.0.0 (21 Nov 2026, perintah Hadi) Workspace, Koleksi, Sholat, dan
-/// Personalitas dibuang: yang dipakai tinggal Catatan. Usap antarhalaman,
-/// titik penunjuk halaman, dan susunan halaman ikut hilang karena tak ada
-/// lagi halaman lain. Sidebar tetap ada untuk Settings, Storage, Backup, dan
-/// About.
+/// Catatan tetap hidup di HP dan jalan tanpa akun. Halaman lain (sejak 9.4.0,
+/// 31 Des 2026) membaca server yang sama dengan web, dan meminta masuk dulu.
+/// Catatan tidak pernah dibuang saat berpindah: ia memegang keadaan rekaman
+/// yang sedang berjalan.
 class AppShell extends StatefulWidget {
   final AppState state;
 
@@ -34,10 +45,31 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _scaffold = GlobalKey<ScaffoldState>();
 
+  static String get _pertama {
+    final h = Ingatan.baca('halaman');
+    return kHalaman.any((x) => x.$1 == h) ? h! : 'catatan';
+  }
+
+  String _halaman = _pertama;
+
+  Widget _layar() => switch (_halaman) {
+    'kalender' => const KalenderLayar(),
+    'hari' => const HariLayar(),
+    'evaluasi' => const EvaluasiLayar(),
+    'ringkasan' => const RingkasanLayar(),
+    'jurnal' => const JurnalLayar(),
+    'kebiasaan' => const KebiasaanLayar(),
+    'tugas' => const TugasLayar(),
+    'rekaman' => const RekamanLayar(),
+    'chat' => const ChatLayar(),
+    _ => const SizedBox.shrink(),
+  };
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(Lencana.segarkan());
     _tawarkanPembaruan();
   }
 
@@ -70,6 +102,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState keadaan) {
     if (keadaan != AppLifecycleState.resumed || !mounted) return;
+    Sinkron.minta(segera: true);
+    unawaited(Lencana.segarkan());
     final hariIni = tanggalKunci(DateTime.now());
     if (widget.state.tanggal == hariIni) return;
     setState(() => widget.state.tanggal = hariIni);
@@ -106,26 +140,41 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    key: _scaffold,
-    backgroundColor: Colors.transparent,
-    drawer: _Sidebar(
-      state: widget.state,
-      onTema: widget.onTema,
-      onKembali: _muatUlang,
-    ),
-    body: Latar(
-      child: SafeArea(
-        child: Column(
-          children: [
-            _BilahAtas(
-              judul: 'Catatan',
-              onMenu: () => _scaffold.currentState?.openDrawer(),
-            ),
-            Expanded(
-              child: CatatanScreen(state: widget.state, tanpaAppBar: true),
-            ),
-          ],
+  Widget build(BuildContext context) => PopScope(
+    canPop: _halaman == _pertama,
+    onPopInvokedWithResult: (sudah, _) {
+      if (!sudah) setState(() => _halaman = _pertama);
+    },
+    child: Scaffold(
+      key: _scaffold,
+      backgroundColor: Colors.transparent,
+      drawer: _Sidebar(
+        state: widget.state,
+        onTema: widget.onTema,
+        onKembali: _muatUlang,
+        halaman: _halaman,
+        onHalaman: (h) => setState(() => _halaman = h),
+      ),
+      body: Latar(
+        child: SafeArea(
+          child: Column(
+            children: [
+              _BilahAtas(
+                judul: kHalaman.firstWhere((x) => x.$1 == _halaman).$2,
+                onMenu: () => _scaffold.currentState?.openDrawer(),
+              ),
+              Expanded(
+                child: IndexedStack(
+                  sizing: StackFit.expand,
+                  index: _halaman == 'catatan' ? 0 : 1,
+                  children: [
+                    CatatanScreen(state: widget.state, tanpaAppBar: true),
+                    KeyedSubtree(key: ValueKey(_halaman), child: _layar()),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -189,11 +238,15 @@ class _Sidebar extends StatelessWidget {
   final AppState state;
   final VoidCallback onTema;
   final Future<void> Function() onKembali;
+  final String halaman;
+  final ValueChanged<String> onHalaman;
 
   const _Sidebar({
     required this.state,
     required this.onTema,
     required this.onKembali,
+    required this.halaman,
+    required this.onHalaman,
   });
 
   @override
@@ -220,6 +273,48 @@ class _Sidebar extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
+                    for (final (k, nama, ikon) in kHalaman)
+                      ListTile(
+                        leading: Icon(
+                          ikon,
+                          size: 20,
+                          color: k == halaman ? C.utama : C.teks,
+                        ),
+                        title: Text(
+                          nama,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: k == halaman ? C.utama : C.teks,
+                            fontWeight: k == halaman ? FontWeight.w600 : null,
+                          ),
+                        ),
+                        trailing: switch (k) {
+                          'evaluasi' => ValueListenableBuilder(
+                            valueListenable: Lencana.menunggu,
+                            builder: (_, n, _) => n > 0
+                                ? Cap('$n', C.utama, padat: true)
+                                : const SizedBox.shrink(),
+                          ),
+                          'chat' => ValueListenableBuilder(
+                            valueListenable: Lencana.tanya,
+                            builder: (_, ada, _) => ada
+                                ? Icon(Icons.circle, size: 9, color: C.utama)
+                                : const SizedBox.shrink(),
+                          ),
+                          _ => null,
+                        },
+                        dense: true,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onHalaman(k);
+                        },
+                      ),
+                    Divider(
+                      height: 18,
+                      indent: 22,
+                      endIndent: 22,
+                      color: C.border,
+                    ),
                     _buka(
                       context,
                       Icons.tune_rounded,

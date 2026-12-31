@@ -39,6 +39,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val channel = "workspace/native"
     private val reqPickJson = 7101
     private val reqSaveJson = 7102
+    private val reqTranskrip = 7391
     private val reqKamera = 7105
     private val reqFotoGaleri = 7106
 
@@ -776,21 +777,93 @@ class MainActivity : FlutterFragmentActivity() {
                     result.error("pasang", e.message, null)
                 }
 
-                // ── rahasia: kunci API AI ──────────────────────────────
+                // ── rahasia: kunci API AI ("ai") dan sesi web ("sesi") ─
                 "rahasiaSimpan" -> try {
                     val isi = call.argument<String>("isi") ?: ""
-                    if (isi.isEmpty()) Brankas.hapus(this, "ai") else Brankas.simpan(this, "ai", isi)
+                    val nama = namaRahasia(call.argument<String>("nama"))
+                    if (isi.isEmpty()) Brankas.hapus(this, nama) else Brankas.simpan(this, nama, isi)
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("simpan", "Kuncinya tidak bisa disimpan di HP ini.", null)
                 }
 
-                "rahasiaBaca" -> result.success(Brankas.baca(this, "ai"))
+                "rahasiaBaca" -> result.success(
+                    Brankas.baca(this, namaRahasia(call.argument<String>("nama")))
+                )
+
+                // ── sinkron ────────────────────────────────────────────
+                // Data seluler, atau Wi-Fi yang ditandai berbayar.
+                "jaringanBerbayar" -> result.success(
+                    (getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager)
+                        .isActiveNetworkMetered
+                )
+
+                "fotoMini" -> {
+                    val jalur = call.argument<String>("jalur") ?: ""
+                    diLatar(result, "foto") { fotoMini(jalur) }
+                }
+
+                // Berkas transkrip: isinya beserta namanya, karena tanggal dan
+                // jam rekamannya sering tertulis di nama berkasnya.
+                "pilihTranskrip" -> {
+                    if (pending != null) {
+                        result.error("BUSY", "masih ada pemilihan berjalan", null)
+                    } else {
+                        pending = result
+                        try {
+                            startActivityForResult(
+                                Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("*/*"),
+                                reqTranskrip
+                            )
+                        } catch (e: Throwable) {
+                            pending = null
+                            result.error("NO_PICKER", "Tak ada aplikasi pemilih file.", null)
+                        }
+                    }
+                }
 
                 else -> result.notImplemented()
             }
         }
     }
+
+    /** Hanya nama yang dikenal; token lokasi tidak bisa dibaca dari sisi Dart. */
+    private fun namaRahasia(nama: String?): String = if (nama == "sesi") "sesi" else "ai"
+
+    /** Pratinjau foto untuk web: JPEG paling besar 96 KB, arahnya sudah benar. */
+    private fun fotoMini(jalur: String): ByteArray {
+        val ukur = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(jalur, ukur)
+        val besar = maxOf(ukur.outWidth, ukur.outHeight)
+        if (besar <= 0) throw IllegalStateException("bukan foto")
+        val asal = android.graphics.BitmapFactory.decodeFile(
+            jalur,
+            android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = Integer.highestOneBit(maxOf(besar / 480, 1))
+            }
+        ) ?: throw IllegalStateException("bukan foto")
+        val putar = try {
+            when (android.media.ExifInterface(jalur).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION, 1
+            )) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+        } catch (_: Exception) { 0f }
+        val skala = minOf(480f / maxOf(asal.width, asal.height), 1f)
+        val m = android.graphics.Matrix().apply { postScale(skala, skala); postRotate(putar) }
+        val jadi = android.graphics.Bitmap.createBitmap(asal, 0, 0, asal.width, asal.height, m, true)
+        for (mutu in intArrayOf(75, 55, 35)) {
+            val o = java.io.ByteArrayOutputStream()
+            jadi.compress(android.graphics.Bitmap.CompressFormat.JPEG, mutu, o)
+            if (o.size() <= 96 * 1024) return o.toByteArray()
+        }
+        throw IllegalStateException("terlalu besar")
+    }
+
+    private fun namaBerkas(uri: Uri): String = try {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (_: Exception) { null } ?: ""
 
     /** Kerja jaringan dan berkas besar, jawabannya kembali di utas utama. */
     private fun diLatar(result: MethodChannel.Result, galat: String, kerja: () -> Any) {
@@ -901,6 +974,30 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
             p.success(hasil)
+            return
+        }
+
+        if (requestCode == reqTranskrip) {
+            val p = pending ?: return
+            pending = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                p.success(null)
+                return
+            }
+            diLatar(p, "IO_FAILED") {
+                val o = java.io.ByteArrayOutputStream()
+                contentResolver.openInputStream(uri)?.use { masuk ->
+                    val b = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = masuk.read(b)
+                        if (n < 0) break
+                        o.write(b, 0, n)
+                        if (o.size() > 20_000_000) throw IllegalStateException("Berkasnya terlalu besar.")
+                    }
+                } ?: throw IllegalStateException("File tak terbaca.")
+                mapOf("nama" to namaBerkas(uri), "isi" to o.toString("UTF-8"))
+            }
             return
         }
 

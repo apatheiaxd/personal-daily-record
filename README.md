@@ -2,7 +2,7 @@
 
 Catatan harian pribadi: tulis, rekam suara, foto, dan simpan dokumen dalam satu tempat. Aplikasi Android (Flutter + Kotlin).
 
-Semua catatan tersimpan di HP sebagai berkas biasa, satu folder per blok, jadi bisa dibuka dan disalin tanpa aplikasi ini. Tidak ada akun, iklan, atau pelacak.
+Semua catatan tersimpan di HP sebagai berkas biasa, satu folder per blok, jadi bisa dibuka dan disalin tanpa aplikasi ini. Tidak ada iklan atau pelacak, dan catatan jalan penuh tanpa akun maupun internet.
 
 ## Fitur
 
@@ -13,6 +13,7 @@ Semua catatan tersimpan di HP sebagai berkas biasa, satu folder per blok, jadi b
 - **Cadangan** satu berkas, dan pemulihannya.
 - **AI dengan kunci API sendiri** (opsional).
 - **Rekam lokasi** ke server sendiri (opsional).
+- **Halaman harian dan sinkron** dengan server sendiri (opsional): hari, kalender, tugas, kebiasaan, evaluasi, ringkasan, jurnal, transkrip, dan chat.
 
 ## Memakai AI
 
@@ -32,9 +33,16 @@ Model di komputer sendiri juga bisa, lewat alamat `http://` di jaringan rumah.
 - Kunci disimpan tersandi lewat Android Keystore dan tidak ikut berkas cadangan.
 - Banyak penyedia membatasi rekaman 25 MB, kira-kira 34 menit di aplikasi ini.
 
-## Rekam lokasi dan pembaruan
+## Yang butuh server
 
-Kedua fitur ini mati sampai HP disambungkan ke server milikmu, dan servernya **tidak termasuk di repo ini**. Yang dipanggil aplikasi bisa dibaca di [`lokasi.dart`](lib/lokasi.dart), [`LokasiInti.kt`](android/app/src/main/kotlin/com/hadi/workspace/LokasiInti.kt), dan [`Pembaru.kt`](android/app/src/main/kotlin/com/hadi/workspace/Pembaru.kt). Tanpa server itu, bagian lain aplikasi tetap berfungsi penuh.
+Halaman harian, sinkron, rekam lokasi, dan pembaruan mati sampai kamu masuk ke server milikmu, dan servernya **tidak termasuk di repo ini**. Yang dipanggil aplikasi bisa dibaca di [`server.dart`](lib/server.dart), [`sinkron.dart`](lib/sinkron.dart), [`lokasi.dart`](lib/lokasi.dart), [`LokasiInti.kt`](android/app/src/main/kotlin/com/hadi/workspace/LokasiInti.kt), dan [`Pembaru.kt`](android/app/src/main/kotlin/com/hadi/workspace/Pembaru.kt). Tanpa server itu, bagian lain aplikasi tetap berfungsi penuh.
+
+Cara sinkronnya:
+
+- Blok catatan disamakan dua arah selama aplikasi terbuka.
+- Isi yang ditulis di dua tempat tidak ditimpa: tulisan HP jadi blok baru berakhiran "(HP)".
+- Blok yang dihapus di web hanya ditandai di HP.
+- Rekaman, foto, dan dokumen dikirim lewat Wi-Fi, kecuali diubah.
 
 ## Membangun
 
@@ -54,5 +62,6 @@ Rilisnya ditandatangani dengan kunci debug di komputermu. Ganti dengan kunci sen
 ```bash
 flutter analyze
 flutter test
+# halaman web dan sinkron diuji terhadap server aslinya; tanpa PDR_SERVER bagian itu dilewati
 cd android && ./gradlew :app:testDebugUnitTest --tests "com.hadi.workspace.*"   # sesudah sekali membangun APK
 ```

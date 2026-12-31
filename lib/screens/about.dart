@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faq.dart';
 import '../theme.dart';
 
-const kVersi = '8.3.2';
+const kVersi = '9.4.0';
 
 /// Riwayat versi, terbaru di atas.
 ///
@@ -13,6 +13,29 @@ const kVersi = '8.3.2';
 /// BERUBAH DARI SISI PEMAKAI — termasuk bug, karena bug yang disembunyikan
 /// membuat orang mengira dirinya yang salah pakai.
 const kRiwayat = <(String, String, List<String>)>[
+  // 9.4.0: sebelas fitur sejak 8.3.2 (8.3 ke 8.9, lalu 9.0 sampai 9.4).
+  (
+    '9.4.0',
+    'Semua halaman web masuk ke aplikasi, dan catatan tersinkron',
+    [
+      'masuk sekali dengan kode WhatsApp, lalu sepuluh halaman web ada di '
+          'sidebar: Hari, Kalender, Tugas, Kebiasaan, Evaluasi, Ringkasan, '
+          'Jurnal, Rekaman, Chat, dan pengaturan web',
+      'pencarian isi rekaman dan jurnal, dan transkrip bisa dimasukkan dari '
+          'berkas di HP',
+      'sinkron: blok Catatan jalan dua arah dengan web. Kalau satu blok '
+          'ditulis di dua tempat, tulisan HP jadi blok baru, tidak ada yang '
+          'ditimpa',
+      'blok yang dihapus di web cuma ditandai di HP. Kamu yang memilih: hapus '
+          'juga, atau kirim lagi',
+      'rekaman, foto, dan dokumen dikirim lewat Wi-Fi kecuali kamu mengubahnya. '
+          'Yang besar dilanjutkan dari potongan terakhir',
+      'tanpa jaringan, halaman web menampilkan salinan terakhir dan tulisanmu '
+          'antre sampai tersambung',
+      'rekam lokasi memakai masuk yang sama, tidak perlu kode kedua',
+      'Catatan tetap jalan penuh tanpa masuk ke web',
+    ],
+  ),
   // 8.3.2: tiga fitur sejak 8.0.0, lalu dua perbaikan.
   (
     '8.3.2',
@@ -1063,7 +1086,7 @@ class AboutScreen extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     Cap('Versi $kVersi', C.biru),
-                    Cap('Tersimpan di HP', C.hijau),
+                    Cap('HP dan web', C.hijau),
                     Cap('Catatan', C.ungu),
                   ],
                 ),
@@ -1092,7 +1115,7 @@ class AboutScreen extends StatelessWidget {
             warna: C.hijau,
             judul: 'Catatan yang berhitung',
             isi:
-                'Satu halaman saja: Catatan. Tulis "belanja 25rb + bensin '
+                'Tulis "belanja 25rb + bensin '
                 '30k" dengan bahasamu sendiri; kata diabaikan, angka '
                 'dijumlahkan. Baris berawalan # jadi judul, baris dalam '
                 'kurung siku tak ikut total, dan angka di kanan tanda '
@@ -1110,6 +1133,16 @@ class AboutScreen extends StatelessWidget {
                 'aplikasi ini.',
           ),
           _Fitur(
+            ikon: Icons.sync_rounded,
+            warna: C.biru,
+            judul: 'Tersambung ke web',
+            isi:
+                'Masuk sekali, lalu Hari, Kalender, Tugas, Kebiasaan, Evaluasi, '
+                'Ringkasan, Jurnal, Rekaman, dan Chat ada di sidebar. Blok '
+                'Catatan tersinkron dua arah selama aplikasi terbuka. Tanpa '
+                'masuk, Catatan tetap jalan seperti biasa.',
+          ),
+          _Fitur(
             ikon: Icons.lock_rounded,
             warna: C.merah,
             judul: 'Kunci aplikasi',
@@ -1125,9 +1158,9 @@ class AboutScreen extends StatelessWidget {
             judul: 'Cadangan satu berkas',
             isi:
                 'Isi catatan dan setelan digabung jadi satu file JSON yang '
-                'kamu simpan sendiri lewat pemilih file Android. Semua data '
-                'tinggal di HP, jadi ini satu-satunya salinan yang selamat '
-                'kalau aplikasi dihapus.',
+                'kamu simpan sendiri lewat pemilih file Android. Kalau kamu '
+                'tidak masuk ke web, ini satu-satunya salinan yang selamat '
+                'saat aplikasi dihapus.',
           ),
 
           jarakSeksi,
@@ -1143,9 +1176,9 @@ class AboutScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 14),
                 _Prinsip(
-                  'Satu halaman, satu pekerjaan',
-                  'Sejak 8.0.0 aplikasi ini tinggal Catatan. Fitur yang '
-                      'tidak dipakai dibuang, bukan disembunyikan.',
+                  'Catatan berdiri sendiri',
+                  'Halaman lain datang dari web dan butuh masuk. Catatan '
+                      'tidak bergantung pada itu semua.',
                 ),
                 SizedBox(height: 14),
                 _Prinsip(
@@ -1180,15 +1213,16 @@ class AboutScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 14),
                 _Prinsip(
-                  'Tidak ada penyelarasan antar perangkat',
-                  'Catatan tidak dikirim ke server mana pun. '
-                      'Pindah HP berarti memindahkan berkas cadangan sendiri.',
+                  'Tidak ada sinkron di latar belakang',
+                  'Catatan dan web disamakan selama aplikasi terbuka. '
+                      'Yang ditulis sebelum aplikasi ditutup dikirim saat '
+                      'dibuka lagi.',
                 ),
                 SizedBox(height: 14),
                 _Prinsip(
                   'Menghapus aplikasi menghapus semuanya',
-                  'Tidak ada salinan di tempat lain. Cadangan berkala '
-                      'bukan saran, tapi satu-satunya jaring.',
+                  'Yang selamat hanya yang sudah terkirim ke web dan berkas '
+                      'cadangan yang kamu simpan sendiri.',
                 ),
               ],
             ),

@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
+
+import 'server.dart';
 
 /// Rekam lokasi: jembatan ke perekamnya (Kotlin) dan penyambungan HP.
 ///
@@ -159,90 +159,12 @@ class Lokasi {
   }
 }
 
-/// Menyambungkan HP: minta kode WhatsApp, tukar jadi token perangkat, lalu
-/// keluar dari sesinya. Yang tersisa di HP hanya token, yang cuma bisa
-/// mengirim titik dan mengubah jeda serta selang.
-class SambungLokasi {
-  final String alamat;
-  final HttpClient Function() _klien;
-
-  SambungLokasi(this.alamat, {HttpClient Function()? klien})
-    : _klien = klien ?? HttpClient.new;
-
-  Future<void> mintaKode(String nomor) async {
-    final n = nomor.replaceAll(RegExp(r'[^\d+]'), '');
-    if (n.length < 9) throw const GalatLokasi('Nomor WhatsApp-nya belum lengkap.');
-    await _kirim('/api/masuk/minta', {'nomor': n}, boleh: {202, 200});
-  }
-
-  /// Mengembalikan token perangkat.
-  Future<String> tukar(String nomor, String kode, String namaHp) async {
-    final n = nomor.replaceAll(RegExp(r'[^\d+]'), '');
-    final k = kode.replaceAll(RegExp(r'\D'), '');
-    if (k.length != 6) throw const GalatLokasi('Kodenya 6 angka.');
-    final masuk = await _kirim('/api/masuk/periksa', {'nomor': n, 'kode': k});
-    final sesi = masuk.sesi;
-    if (sesi == null) {
-      throw const GalatLokasi('Jawaban server tidak dikenali.');
-    }
-    try {
-      final p = await _kirim('/api/perangkat', {'nama': namaHp}, sesi: sesi);
-      final token = p.isi['token'];
-      if (token is! String || token.isEmpty) {
-        throw const GalatLokasi('Jawaban server tidak dikenali.');
-      }
-      return token;
-    } finally {
-      // Sesinya bisa membuka seluruh catatan, jadi dibuang apa pun hasilnya.
-      try {
-        await _kirim('/api/masuk/keluar', const {}, sesi: sesi, boleh: {204, 200});
-      } catch (_) {}
-    }
-  }
-
-  Future<({Map<String, dynamic> isi, String? sesi})> _kirim(
-    String jalur,
-    Map<String, Object?> badan, {
-    String? sesi,
-    Set<int> boleh = const {200},
-  }) async {
-    final h = _klien()..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final r = await h.postUrl(Uri.parse('$alamat$jalur'));
-      r.followRedirects = false;
-      r.headers
-        ..set('X-Daily-Record', '1')
-        ..set(HttpHeaders.userAgentHeader, 'PersonalDailyRecord (Android)')
-        ..contentType = ContentType('application', 'json', charset: 'utf-8');
-      if (sesi != null) r.headers.set(HttpHeaders.cookieHeader, 'dr=$sesi');
-      r.add(utf8.encode(jsonEncode(badan)));
-      final j = await r.close().timeout(const Duration(seconds: 25));
-      final teks = await utf8.decodeStream(j).timeout(const Duration(seconds: 25));
-      Map<String, dynamic> isi = const {};
-      try {
-        final d = jsonDecode(teks);
-        if (d is Map<String, dynamic>) isi = d;
-      } catch (_) {}
-      if (!boleh.contains(j.statusCode)) {
-        final p = isi['pesan'];
-        throw GalatLokasi(
-          p is String && p.isNotEmpty
-              ? p
-              : 'Server menolak (kode ${j.statusCode}).',
-        );
-      }
-      return (
-        isi: isi,
-        sesi: j.cookies.where((c) => c.name == 'dr').firstOrNull?.value,
-      );
-    } on GalatLokasi {
-      rethrow;
-    } on TimeoutException {
-      throw const GalatLokasi('Server terlalu lama menjawab. Coba lagi.');
-    } catch (_) {
-      throw const GalatLokasi('Server tidak bisa dihubungi. Periksa internet.');
-    } finally {
-      h.close(force: true);
-    }
-  }
+/// Menyambungkan perekam lokasi memakai sesi web yang sudah masuk, jadi tidak
+/// ada kode kedua. Perekamnya memegang tokennya sendiri, yang cuma bisa mengirim
+/// titik dan mengubah jeda serta selang.
+Future<KeadaanLokasi> sambungkanLokasi(String namaHp) async {
+  final j = await Server.kirim('POST', 'perangkat', {'nama': namaHp}, Server.kunciBaru());
+  final token = j.teks('token');
+  if (token.isEmpty) throw const GalatLokasi('Jawaban server tidak dikenali.');
+  return Lokasi.sambung(Server.alamat, token);
 }

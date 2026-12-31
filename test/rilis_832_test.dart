@@ -162,68 +162,6 @@ void main() {
   });
 
   group('sambungkan HP', () {
-    late HttpServer srv;
-    final jejak = <String>[];
-    var gagalPerangkat = false;
-
-    setUp(() async {
-      jejak.clear();
-      gagalPerangkat = false;
-      srv = await HttpServer.bind('127.0.0.1', 0);
-      srv.listen((r) async {
-        final badan = await utf8.decodeStream(r);
-        jejak.add('${r.uri.path} ${r.headers.value('cookie') ?? '-'} $badan');
-        final j = r.response;
-        if (r.headers.value('X-Daily-Record') != '1') j.statusCode = 403;
-        switch (r.uri.path) {
-          case '/api/masuk/minta':
-            j.statusCode = 202;
-            j.write('{}');
-          case '/api/masuk/periksa':
-            if (badan.contains('"kode":"000000"')) {
-              j.statusCode = 400;
-              j.write('{"pesan":"Kodenya salah."}');
-            } else {
-              j.headers.add('Set-Cookie', 'dr=sesi-uji; HttpOnly; Secure; Path=/');
-              j.write('{}');
-            }
-          case '/api/perangkat':
-            j.statusCode = gagalPerangkat ? 409 : 200;
-            j.write(
-              gagalPerangkat
-                  ? '{"pesan":"Sudah lima HP."}'
-                  : '{"id":"1","token":"token-uji"}',
-            );
-          case '/api/masuk/keluar':
-            j.statusCode = 204;
-        }
-        await j.close();
-      });
-    });
-    tearDown(() => srv.close(force: true));
-
-    test('kode ditukar jadi token, sesinya ditutup', () async {
-      final s = SambungLokasi('http://127.0.0.1:${srv.port}');
-      await s.mintaKode('0800-0000-0000');
-      expect(await s.tukar('080000000000', '12 34 56', 'HP Uji'), 'token-uji');
-      expect(jejak, [
-        '/api/masuk/minta - {"nomor":"080000000000"}',
-        '/api/masuk/periksa - {"nomor":"080000000000","kode":"123456"}',
-        '/api/perangkat dr=sesi-uji {"nama":"HP Uji"}',
-        '/api/masuk/keluar dr=sesi-uji {}',
-      ]);
-    });
-
-    test('pesan server diteruskan dan sesi tetap ditutup saat gagal', () async {
-      final s = SambungLokasi('http://127.0.0.1:${srv.port}');
-      Matcher galat(String p) =>
-          throwsA(isA<GalatLokasi>().having((e) => e.pesan, 'pesan', p));
-      await expectLater(s.tukar('080000000000', '000000', 'x'), galat('Kodenya salah.'));
-      gagalPerangkat = true;
-      await expectLater(s.tukar('080000000000', '123456', 'x'), galat('Sudah lima HP.'));
-      expect(jejak.last, startsWith('/api/masuk/keluar'));
-    });
-
     test('alamat server wajib https', () {
       expect(rapikanAlamat(' contoh.test/ '), 'https://contoh.test');
       expect(() => rapikanAlamat('http://contoh.test'), throwsA(isA<GalatLokasi>()));

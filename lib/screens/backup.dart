@@ -318,8 +318,8 @@ class _BackupScreenState extends State<BackupScreen> {
                 Text('Kenapa perlu dicadangkan', style: kBlockNama),
                 const SizedBox(height: 8),
                 Text(
-                  'Seluruh data tinggal di folder milik aplikasi ini. '
-                  'Tidak ada salinan di server mana pun.',
+                  'Data tinggal di folder milik aplikasi ini. Yang punya '
+                  'salinan di web hanya yang sudah tersinkron.',
                   style: kRedup,
                 ),
                 const TautanFaq('folder-terhapus'),

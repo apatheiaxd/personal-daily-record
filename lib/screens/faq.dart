@@ -63,11 +63,14 @@ const kFaq = <FaqButir>[
     kategori: 'Data',
     tanya: 'Data saya disimpan di mana?',
     jawab:
-        'Semuanya di perangkat ini saja, di folder '
-        'Android/data/com.hadi.workspace. Catatan, rekaman, foto, dan dokumen '
-        'tidak dikirim ke mana pun dengan sendirinya.\n\n'
-        'Internet hanya dipakai untuk rekam lokasi, AI, dan pembaruan. '
-        'Ketiganya mati sampai kamu mengaturnya di Settings.\n\n'
+        'Catatan ada di perangkat ini saja, di folder '
+        'Android/data/com.hadi.workspace, selama kamu belum masuk ke web.\n\n'
+        'Sesudah masuk, blok Catatan beserta rekaman, foto, dan dokumennya '
+        'dikirim ke servermu dan disamakan dengan web. Kalender, tugas, '
+        'kebiasaan, jurnal, evaluasi, transkrip, dan chat memang tinggal di '
+        'server itu; HP hanya menyimpan salinan terakhirnya.\n\n'
+        'Selain itu internet hanya dipakai untuk rekam lokasi, AI, dan '
+        'pembaruan. Semuanya mati sampai kamu mengaturnya di Settings.\n\n'
         'Folder itu bisa kamu buka sendiri lewat kabel ke komputer. Tiap blok '
         'catatan punya folder di Data/Catatan, bernama sama dengan nama '
         'bloknya: teksnya berkas biasa, rekaman dan foto tersimpan apa adanya.',
@@ -77,7 +80,9 @@ const kFaq = <FaqButir>[
     kategori: 'Data',
     tanya: 'Kalau aplikasi dihapus, data ikut hilang?',
     jawab:
-        'Ya. Catatan tidak punya salinan di tempat lain.\n\n'
+        'Ya, kecuali yang sudah sampai ke web: sesudah pasang ulang dan '
+        'masuk lagi, bloknya ditarik kembali dan berkasnya bisa diunduh satu '
+        'per satu.\n\n'
         'Sebelum mengganti HP atau memasang ulang, buat cadangan lewat '
         'Settings, lalu simpan berkasnya di tempat yang bukan HP ini.',
   ),
@@ -246,13 +251,31 @@ const kFaq = <FaqButir>[
         'lengkap dengan jalan pintas ke setelannya masing-masing.',
   ),
   FaqButir(
+    id: 'sinkron',
+    kategori: 'Internet',
+    tanya: 'Bagaimana Catatan disamakan dengan web?',
+    jawab:
+        'Otomatis selama aplikasinya terbuka: sesaat sesudah kamu mengubah '
+        'sesuatu, saat aplikasi dibuka, dan tiap beberapa menit. Rekaman, '
+        'foto, dan dokumen hanya dikirim lewat Wi-Fi; ini bisa diubah di '
+        'Pengaturan web.\n\n'
+        'Kalau blok yang sama ditulis di HP dan di web sebelum sempat '
+        'disamakan, tulisan HP menjadi blok baru berakhiran "(HP)" dan yang di '
+        'web dibiarkan. Tidak ada tulisan yang ditimpa.\n\n'
+        'Yang kamu hapus di HP ikut terhapus di web. Yang terhapus di web '
+        'hanya ditandai di HP, dan kamu yang memilih: hapus juga, atau kirim '
+        'lagi. Berkas yang ditambahkan lewat web diunduh saat diketuk.\n\n'
+        'Tanpa internet, halaman lain menampilkan salinan terakhir. Yang kamu '
+        'ubah di sana disimpan dan dikirim saat tersambung.',
+  ),
+  FaqButir(
     id: 'rekam-lokasi',
     kategori: 'Internet',
     tanya: 'Apa yang dikirim oleh rekam lokasi?',
     jawab:
         'Hanya titik lokasi: waktu, lintang, bujur, dan ketelitiannya, '
         'ditambah selisih zona waktu HP. Tujuannya server tempat HP ini '
-        'disambungkan, tidak ke tempat lain. Isi catatan tidak ikut.\n\n'
+        'disambungkan, tidak ke tempat lain.\n\n'
         'Selama tidak ada internet, titiknya menunggu di HP dan dihapus '
         'sesudah terkirim. Jeda menghentikan perekaman seketika. Putuskan HP '
         'ini menghapus sambungannya beserta titik yang belum terkirim.\n\n'

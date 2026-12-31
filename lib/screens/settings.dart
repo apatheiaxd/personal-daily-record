@@ -5,6 +5,7 @@ import '../arsip_data.dart' show teksUkuran;
 import '../kunci.dart';
 import '../lokasi.dart';
 import '../models.dart';
+import '../server.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/dialog_reset.dart';
@@ -14,6 +15,8 @@ import 'izin.dart';
 import 'kunci.dart';
 import 'lokasi.dart';
 import 'pembaruan.dart';
+import 'web/setelan.dart';
+import 'web/umum.dart' show HalamanWeb;
 
 /// Settings — keputusan yang dibuat sekali lalu dilupakan.
 ///
@@ -175,6 +178,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+          ),
+
+          jarakSeksi,
+          Seksi('Web'),
+          _pintu(
+            Server.masuk
+                ? 'Tersambung. Sinkron, halaman pertama, tema hari, visi, jam, '
+                      'lokasi, Claude, dan perangkat.'
+                : 'Belum masuk. Kalender, tugas, jurnal, chat, dan sinkron '
+                      'catatan butuh masuk sekali.',
+            Server.masuk ? 'Pengaturan web' : 'Masuk ke web',
+            Icons.cloud_outlined,
+            const HalamanWeb('Pengaturan web', child: SetelanWebLayar()),
           ),
 
           jarakSeksi,
@@ -649,6 +665,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 6),
           Text(j.ringkas, style: kLabel),
+          if (Server.masuk) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Blok yang masih ada di web akan ditarik lagi ke HP. Keluar dulu '
+              'dari web kalau tidak mau.',
+              style: kLabel.copyWith(color: C.oranye),
+            ),
+          ],
         ],
       ],
     ),
