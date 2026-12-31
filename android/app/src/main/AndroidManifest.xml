@@ -1,0 +1,159 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Notifikasi — wajib diminta saat berjalan sejak Android 13. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Merekam suara di blok Catatan. Izin berbahaya: harus diminta saat
+         berjalan, dan permintaannya muncul tepat sebelum rekaman PERTAMA —
+         bukan saat aplikasi dibuka, ketika alasannya belum kelihatan. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Merekam terus saat layar mati / aplikasi ditinggalkan. Tanpa layanan
+         latar depan, Android menutup akses mikrofon aplikasi yang tak di depan
+         dan berkasnya berakhir setengah tertulis — kegagalan yang baru
+         ketahuan sesudah kuliahnya selesai. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Menahan CPU tetap bangun selama merekam. Layanan latar depan menjaga
+         aplikasi tak dibunuh, tapi TIDAK menjamin CPU tetap hidup saat layar
+         mati — dan encoder yang tertidur di tengah kuliah menghasilkan berkas
+         yang terpotong. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Membuka dialog "abaikan optimasi baterai". Izin normal (auto-granted);
+         yang memunculkan dialog adalah intent-nya, bukan izin ini. Dipakai
+         halaman Izin supaya rekaman panjang tak dibunuh penghemat baterai.
+         SCHEDULE_EXACT_ALARM dicabut di 8.0.0: pengingat dan alarm
+         sholat sudah dihapus. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Sidik jari / wajah untuk kunci aplikasi. Izin normal (auto-granted);
+         yang menampilkan dialognya adalah BiometricPrompt, bukan izin ini. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Rekam lokasi (8.3.2) dan fitur AI yang memakai kunci API sendiri.
+         Keduanya MATI sampai dinyalakan di Settings; tanpa itu aplikasi tidak
+         menghubungi server mana pun.
+         Lokasi "sepanjang waktu" diminta terpisah sesudah izin lokasi biasa,
+         karena begitulah aturan Android 11 ke atas. BOOT_COMPLETED kembali
+         hanya untuk melanjutkan perekaman sesudah HP dinyalakan ulang. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Memasang pembaruan yang diunduh dari server pemiliknya sendiri.
+         Android tetap menampilkan layar Pasang dan memeriksa tanda tangan. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <application
+        android:label="Personal Daily Record"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <!-- Dokumen dari dosen: DOCX, PDF, PPT, XLS.
+                 Filter TERPISAH dari yang di atas supaya lembar berbagi
+                 menampilkan tindakan "Simpan ke Catatan". (Impor JSON dan teks
+                 dihapus di 8.0.0.)
+
+                 Jenis lama (application/msword, vnd.ms-powerpoint) ikut
+                 didaftarkan: berkas .doc dan .ppt lawas masih beredar di grup
+                 kuliah, dan menolaknya berarti aplikasi ini absen persis saat
+                 dibutuhkan. -->
+            <intent-filter android:label="Simpan ke Catatan">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/msword"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+                <data android:mimeType="application/vnd.ms-powerpoint"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+            </intent-filter>
+
+        </activity>
+        <!-- Menyerahkan berkas kita ke aplikasi kamera.
+             Sejak Android 7, memberi `file://` ke aplikasi lain melempar
+             FileUriExposedException — kamera harus diberi `content://` yang
+             izinnya dipinjamkan sementara. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.berkas"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Pemegang rekaman yang sedang berjalan. Lihat RekamService.kt.
+             exported=false: cuma aplikasi ini sendiri yang menyalakannya. -->
+        <!-- stopWithTask="false": menggeser aplikasi dari daftar tugas TIDAK
+             menghentikan rekaman. Bawaannya true, dan itu berarti satu gerakan
+             tak sengaja di layar aplikasi-terkini mengakhiri rekaman kuliah
+             tanpa satu pun peringatan. -->
+        <service
+            android:name=".RekamService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Perekam lokasi. Lihat LokasiService.kt. -->
+        <service
+            android:name=".LokasiService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".LokasiPenerima"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

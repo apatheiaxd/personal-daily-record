@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Jalur yang boleh dibagikan lewat FileProvider.
+
+  Dibutuhkan kamera: sejak Android 7, memberikan `file://` ke aplikasi lain
+  melempar FileUriExposedException. Aplikasi kamera harus diberi `content://`
+  yang izinnya dipinjamkan sementara, dan itulah yang disusun FileProvider dari
+  daftar di bawah ini.
+
+  Cakupannya sempit dengan sengaja — hanya folder milik aplikasi ini, bukan
+  seluruh penyimpanan. Yang dibagikan cuma berkas yang memang kita buat sendiri
+  untuk diisi kamera.
+-->
+<paths>
+    <!-- getExternalFilesDir(null) — tempat Data/ tinggal. -->
+    <external-files-path name="data" path="." />
+    <!-- Cadangan kalau perangkat tak punya penyimpanan luar sama sekali. -->
+    <files-path name="internal" path="." />
+    <!-- APK pembaruan yang diserahkan ke pemasang Android. -->
+    <cache-path name="pembaruan" path="pembaruan/" />
+</paths>
