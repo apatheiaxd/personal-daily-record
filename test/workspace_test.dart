@@ -383,7 +383,8 @@ void main() {
     // 115 sampai 7.6.1. 8.0.0 (aplikasi tinggal Catatan) membuang tips
     // Workspace, Koleksi, Sholat, Personalitas, dan pengingat, menulis ulang
     // satu tips cadangan, dan menyisakan 38. 9.4.2 menambah tips halaman web: 50.
-    expect(Tips.jumlah, 50, reason: 'jumlah tips berubah tanpa disengaja');
+    // 9.5.0 menambah satu tips Linimasa: 51.
+    expect(Tips.jumlah, 51, reason: 'jumlah tips berubah tanpa disengaja');
     expect(
       Tips.semua.toSet().length,
       Tips.jumlah,
@@ -4535,6 +4536,12 @@ menghapusnya sendiri lewat file manager kapan saja.
         await tester.pump(const Duration(milliseconds: 100));
       }
       for (final ada in ['Settings', 'Storage', 'Backup', 'About']) {
+        // Sidebar bisa digulir; yang di bawah lipatan dicari dulu.
+        await tester.scrollUntilVisible(
+          find.text(ada),
+          80,
+          scrollable: find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first,
+        );
         expect(find.text(ada), findsOneWidget, reason: ada);
       }
       for (final hilang in [
@@ -4613,11 +4620,11 @@ menghapusnya sendiri lewat file manager kapan saja.
       expect(backup, isNot(contains('bacaKoleksiMentah')));
     });
 
-    test('V8-4 versi 9.4.2+30 di pubspec dan About; riwayat 9.4.2 paling '
+    test('V8-4 versi 9.5.0+31 di pubspec dan About; riwayat 9.5.0 paling '
         'atas', () {
-      expect(baca('pubspec.yaml'), contains('version: 9.4.2+30'));
-      expect(kVersi, '9.4.2');
-      expect(kRiwayat.first.$1, '9.4.2');
+      expect(baca('pubspec.yaml'), contains('version: 9.5.0+31'));
+      expect(kVersi, '9.5.0');
+      expect(kRiwayat.first.$1, '9.5.0');
     });
 
     test('V8-5 Android: receiver pengingat, sholat, task, dan boot dicabut; '

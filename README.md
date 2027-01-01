@@ -14,6 +14,7 @@ Semua catatan tersimpan di HP sebagai berkas biasa, satu folder per blok, jadi b
 - **AI dengan kunci API sendiri** (opsional).
 - **Rekam lokasi** ke server sendiri (opsional).
 - **Halaman harian dan sinkron** dengan server sendiri (opsional): hari, kalender, tugas, kebiasaan, evaluasi, ringkasan, jurnal, transkrip, dan chat.
+- **Linimasa**: tempat yang disinggahi dan perjalanan di antaranya, di peta dan sebagai daftar (butuh server dan rekam lokasi).
 
 ## Memakai AI
 
@@ -43,6 +44,8 @@ Cara sinkronnya:
 - Isi yang ditulis di dua tempat tidak ditimpa: tulisan HP jadi blok baru berakhiran "(HP)".
 - Blok yang dihapus di web hanya ditandai di HP.
 - Rekaman, foto, dan dokumen dikirim lewat Wi-Fi, kecuali diubah.
+
+Gambar peta Linimasa diambil dari [OpenStreetMap](https://www.openstreetmap.org/copyright). Server mereka tahu potongan peta yang diminta HP, bukan titik lokasi atau nama tempatmu. Kalau kamu membagikan versi sendiri, ganti nama aplikasi di User-Agent ([`ubin.dart`](lib/ubin.dart)).
 
 ## Membangun
 

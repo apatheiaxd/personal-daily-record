@@ -16,6 +16,7 @@ import 'screens/web/evaluasi.dart';
 import 'screens/web/hari.dart';
 import 'screens/web/jurnal.dart';
 import 'screens/web/kalender.dart';
+import 'screens/web/linimasa.dart';
 import 'screens/web/rekaman.dart';
 import 'screens/web/setelan.dart';
 import 'screens/web/umum.dart' show Lencana;
@@ -55,6 +56,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget _layar() => switch (_halaman) {
     'kalender' => const KalenderLayar(),
     'hari' => const HariLayar(),
+    'linimasa' => const LinimasaLayar(),
     'evaluasi' => const EvaluasiLayar(),
     'ringkasan' => const RingkasanLayar(),
     'jurnal' => const JurnalLayar(),

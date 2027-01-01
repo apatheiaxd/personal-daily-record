@@ -35,6 +35,7 @@ class Tips {
     'Tidak ada sinyal? Tulis saja. Dikirim begitu tersambung lagi.',
     'Rekaman, foto, dan dokumen menunggu Wi-Fi. Bisa diubah di Pengaturan web.',
     'Blok yang dihapus di web cuma ditandai di HP. Kamu yang memutuskan.',
+    'Linimasa menggambar harimu di peta. Beri nama tempatnya sekali, hari lain ikut mengenali.',
     'Halaman yang pertama terbuka bisa kamu pilih di Pengaturan web.',
     'Berkas transkrip bisa dimasukkan dari halaman Rekaman.',
   ];

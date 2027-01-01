@@ -479,7 +479,11 @@ class _HariLayarState extends State<HariLayar> {
           ],
         ),
         if (singgah.isNotEmpty)
-          Kotak('Lokasi', jumlah: singgah.length, [
+          Kotak(
+            'Lokasi',
+            jumlah: singgah.length,
+            aksi: TombolTeks('Peta', () => bukaTautan(c, 'linimasa/$tgl')),
+            [
             for (final x in singgah)
               Baris(
                 x.ada('nama') ? x.teks('nama') : 'Tanpa nama',
@@ -487,7 +491,8 @@ class _HariLayarState extends State<HariLayar> {
                 kiri: Jam(titik(x['jam'])),
                 onTap: () => namaiTempat(m, {'tgl': tgl, ...x}),
               ),
-          ]),
+            ],
+          ),
         Kotak('Tugas', jumlah: per('tugas'), [
           for (final t in tugas) barisTugas(m, t, tgl),
           TambahTugas(m, tgl),

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -15,6 +16,7 @@ import 'package:workspace/screens/web/evaluasi.dart';
 import 'package:workspace/screens/web/hari.dart';
 import 'package:workspace/screens/web/jurnal.dart';
 import 'package:workspace/screens/web/kalender.dart';
+import 'package:workspace/screens/web/linimasa.dart';
 import 'package:workspace/screens/web/rekaman.dart';
 import 'package:workspace/screens/web/setelan.dart';
 import 'package:workspace/screens/web/umum.dart';
@@ -23,6 +25,7 @@ import 'package:workspace/shell.dart';
 import 'package:workspace/sinkron.dart';
 import 'package:workspace/store.dart';
 import 'package:workspace/theme.dart';
+import 'package:workspace/ubin.dart';
 import 'package:workspace/urai.dart';
 
 /// Halaman web dan sinkron, diuji terhadap SERVER ASLINYA.
@@ -119,6 +122,8 @@ void main() {
   final rahasia = <String, String>{};
 
   setUp(() {
+    // Tidak ada uji yang boleh meminta gambar peta ke server sungguhan.
+    Ubin.alamatUji = 'http://127.0.0.1:1/{z}/{x}/{y}.png';
     tmp = Directory.systemTemp.createTempSync('pdr940');
     PathProviderPlatform.instance = _Jalur(tmp.path);
     Store.lupakanFolder();
@@ -569,6 +574,7 @@ void main() {
         'sehari': KalenderLayar(tgl: hariIniLokal(), sehari: true),
         'evaluasi': const EvaluasiLayar(), 'ringkasan': const RingkasanLayar(),
         'jurnal': const JurnalLayar(), 'kebiasaan': const KebiasaanLayar(),
+        'linimasa': const LinimasaLayar(),
         'tugas': const TugasLayar(), 'rekaman': const RekamanLayar(),
         'rekaman hari': RekamanHariLayar(hariIniLokal()),
         'chat': const ChatLayar(), 'pengaturan': const SetelanWebLayar(),
@@ -576,6 +582,7 @@ void main() {
       const tampak = {
         'hari': 'Beli pakan', 'kalender': 'Event', 'sehari': 'Event',
         'evaluasi': 'Tema uji', 'ringkasan': 'Penilaian', 'jurnal': 'Hari yang panjang',
+        'linimasa': 'Belum ada rekaman',
         'kebiasaan': 'Olahraga', 'tugas': 'Lapor kandang', 'rekaman': 'Masukkan transkrip',
         'rekaman hari': 'Kejadian', 'chat': 'Riwayat', 'pengaturan': 'Sinkron',
       };
@@ -621,6 +628,168 @@ void main() {
         }
         expect(salah, isEmpty);
         await t.runAsync(selesai);
+      });
+
+      // Koordinat di sini karangan.
+      const rumah = (-1.2400, 116.8500), warung = (-1.2400, 116.8560), kampus = (-1.2000, 116.8700);
+
+      /// Rumah, jalan ke warung, berkendara ke kampus, tidak terekam, pulang.
+      Future<void> isiLokasi(String tgl) async {
+        final token = (await Server.kirim('POST', 'perangkat', {'nama': 'HP uji'}, Server.kunciBaru())).teks('token');
+        int det(String hm) => DateTime.parse('$tgl $hm:00').millisecondsSinceEpoch ~/ 1000;
+        final titik = <List<num>>[];
+        void diam(String a, String z, (double, double) p) {
+          for (var t = det(a); t <= det(z); t += 120) {
+            titik.add([t, p.$1, p.$2, 15]);
+          }
+        }
+
+        void gerak(String a, String z, (double, double) p, (double, double) q) {
+          final n = (det(z) - det(a)) ~/ 60;
+          for (var i = 1; i < n; i++) {
+            titik.add([det(a) + i * 60, p.$1 + (q.$1 - p.$1) * i / n, p.$2 + (q.$2 - p.$2) * i / n, 15]);
+          }
+        }
+
+        diam('06:00', '07:00', rumah);
+        gerak('07:00', '07:10', rumah, warung);
+        diam('07:10', '07:40', warung);
+        gerak('07:40', '07:52', warung, kampus);
+        diam('07:52', '11:00', kampus);
+        titik.add([det('14:00'), -1.3, 116.95, 20]);
+        gerak('14:00', '14:20', (-1.3, 116.95), rumah);
+        diam('14:20', '15:00', rumah);
+        final h = HttpClient();
+        final q = await h.postUrl(Uri.parse('${Server.alamat}/api/hp/lokasi'));
+        q.headers
+          ..set('Authorization', 'Perangkat $token')
+          ..set('X-Daily-Record', '1')
+          ..set('X-Zona', '${DateTime.now().timeZoneOffset.inMinutes}')
+          ..set('Content-Type', 'application/json');
+        q.write(jsonEncode({'titik': titik}));
+        final j = await q.close();
+        expect(j.statusCode, 200, reason: await utf8.decodeStream(j));
+        h.close(force: true);
+      }
+
+      testWidgets('linimasa: peta dan daftar satu hari, sorot, beri nama, pindah hari', (t) async {
+        final minta = <String?>[];
+        final gambar = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        );
+        late HttpServer ubin;
+        final kemarin = geserTgl(hariIniLokal(), -1);
+        await t.runAsync(() async {
+          // Simpanan ubin satu untuk seluruh proses; uji sebelumnya sudah
+          // membuatnya di folder lain.
+          await BuiltInMapCachingProvider.getOrCreateInstance(cacheDirectory: tmp.path)
+              .destroy()
+              .timeout(const Duration(seconds: 2), onTimeout: () {});
+          await mulai();
+          ubin = await HttpServer.bind('127.0.0.1', 0);
+          ubin.listen((r) {
+            minta.add(r.headers.value('user-agent'));
+            r.response
+              ..headers.contentType = ContentType('image', 'png')
+              ..headers.set('cache-control', 'max-age=604800')
+              ..add(gambar);
+            unawaited(r.response.close());
+          });
+          Ubin.alamatUji = 'http://127.0.0.1:${ubin.port}/{z}/{x}/{y}.png';
+          await isiLokasi(kemarin);
+        });
+        for (final huruf in [1.0, 1.6]) {
+          await pasang(t, HalamanWeb('Linimasa', child: LinimasaLayar(tgl: kemarin)), huruf: huruf);
+          expect(t.takeException(), isNull, reason: 'huruf $huruf');
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 1));
+        }
+        await pasang(t, HalamanWeb('Linimasa', child: LinimasaLayar(tgl: kemarin)));
+        await tunggu(t, 6);
+        expect(minta, isNotEmpty, reason: 'gambar peta tidak diminta');
+        expect(minta.toSet(), {Ubin.agen});
+        expect(find.text(Ubin.kredit), findsOneWidget);
+        expect(find.textContaining('3 tempat'), findsOneWidget);
+
+        final pin = find.descendant(of: find.byType(MarkerLayer), matching: find.byType(Text));
+        expect([for (final w in t.widgetList<Text>(pin)) w.data], ['1', '2', '3'], reason: 'pulang tidak membuat pin kedua');
+        final garis = t.widget<PolylineLayer<int>>(find.byType(PolylineLayer<int>)).polylines;
+        expect([for (final g in garis) g.hitValue], [1, 3, 5, 6]);
+        expect(garis[0].color, C.hijau);
+        expect(garis[1].color, C.biru);
+        expect(garis[2].color, C.redup);
+
+        // Peta awalnya memuat seluruh hari.
+        MapCamera kamera() => MapCamera.of(t.element(pin.first));
+        final awal = kamera();
+        for (final g in garis) {
+          for (final p in g.points) {
+            expect(awal.visibleBounds.contains(p), isTrue);
+          }
+        }
+        await t.tap(find.textContaining('Jalan kaki').last);
+        await tunggu(t, 3);
+        expect(kamera().zoom, greaterThan(awal.zoom), reason: 'peta mendekat ke garis yang diketuk');
+        expect(t.widget<PolylineLayer<int>>(find.byType(PolylineLayer<int>)).polylines[0].color, C.utama);
+
+        // Nama diberi sekali, rumah yang didatangi lagi ikut bernama.
+        await t.tap(find.byTooltip('Beri nama').first);
+        await tunggu(t, 4);
+        await t.enterText(find.byType(TextField), 'Rumah uji');
+        await t.tap(find.text('Simpan'));
+        await tunggu(t, 12);
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('Rumah uji', skipOffstage: false), findsNWidgets(2));
+        expect(find.byTooltip('Ganti nama', skipOffstage: false), findsNWidgets(2));
+
+        // Ketuk pin: barisnya disorot, petanya tidak bergeser.
+        final sebelum = kamera().center;
+        await t.tap(pin.at(1));
+        await tunggu(t, 6);
+        expect(t.takeException(), isNull);
+        expect(kamera().center, sebelum);
+        final baris = find.ancestor(
+          of: find.text('Tanpa nama').first,
+          matching: find.byWidgetPredicate((w) => w is Container && w.color != null),
+        );
+        expect(baris, findsOneWidget, reason: 'warung, singgah kedua, disorot');
+
+        // Tanpa jaringan: hari yang pernah dibuka tetap tampil.
+        await t.tap(find.byTooltip('Hari berikutnya'));
+        await tunggu(t);
+        expect(find.text('Belum ada rekaman'), findsOneWidget);
+        expect(t.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.chevron_right_rounded), matching: find.byType(IconButton))).onPressed, isNull);
+        p.mati = true;
+        await t.tap(find.byTooltip('Hari sebelumnya'));
+        await tunggu(t, 12);
+        expect(find.textContaining('3 tempat'), findsOneWidget);
+        expect(find.textContaining('Tidak tersambung'), findsOneWidget);
+        p.mati = false;
+
+        // Keluar lalu masuk lagi: peta tampil lagi tanpa galat.
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+
+        // Tombol Peta di Hari ini, dan hapus riwayat membuang salinannya.
+        await pasang(t, HalamanWeb('Hari', child: HariLayar(tgl: kemarin)));
+        await t.scrollUntilVisible(find.text('Peta'), 200, scrollable: find.byType(Scrollable).first);
+        await t.tap(find.text('Peta'));
+        await tunggu(t, 10);
+        expect(find.byType(FlutterMap), findsOneWidget);
+        expect(find.textContaining('3 tempat'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+        await t.runAsync(() async {
+          expect(await Server.bacaSalinan('linimasa?tgl=$kemarin'), isNotNull);
+          expect(Directory('${tmp.path}/peta').existsSync(), isTrue, reason: 'ubin disimpan');
+          await Server.buangSalinan();
+          await Ubin.buang();
+          expect(await Server.bacaSalinan('linimasa?tgl=$kemarin'), isNull);
+          expect(Directory('${tmp.path}/peta').existsSync(), isFalse);
+          await ubin.close(force: true);
+          await selesai();
+        });
       });
 
       testWidgets('centang, tambah tugas, dan dialog acara sampai ke server', (t) async {

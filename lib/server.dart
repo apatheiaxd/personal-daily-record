@@ -201,7 +201,7 @@ class Server {
     if (s == null || s.isEmpty) {
       throw const GalatServer('Jawaban server tidak dikenali.', 500);
     }
-    if (alamat != _alamat) await _buangSalinan();
+    if (alamat != _alamat) await buangSalinan();
     _alamat = alamat;
     _sesi = s;
     _habis = false;
@@ -222,7 +222,7 @@ class Server {
     _ditolak = [];
     await _simpanSesi();
     await _simpanAntre();
-    await _buangSalinan();
+    await buangSalinan();
     await Ingatan.buangDraf();
   }
 
@@ -382,7 +382,8 @@ class Server {
     '${jalur.replaceAll(RegExp(r'[^A-Za-z0-9=-]'), '_')}.json',
   );
 
-  static Future<void> _buangSalinan() async {
+  /// Dipakai juga sesudah riwayat lokasi dihapus: salinannya memuat titik.
+  static Future<void> buangSalinan() async {
     try {
       final d = Directory('${(await folder()).path}/salinan');
       if (await d.exists()) await d.delete(recursive: true);

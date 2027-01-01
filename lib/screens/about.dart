@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faq.dart';
 import '../theme.dart';
 
-const kVersi = '9.4.2';
+const kVersi = '9.5.0';
 
 /// Riwayat versi, terbaru di atas.
 ///
@@ -13,6 +13,19 @@ const kVersi = '9.4.2';
 /// BERUBAH DARI SISI PEMAKAI — termasuk bug, karena bug yang disembunyikan
 /// membuat orang mengira dirinya yang salah pakai.
 const kRiwayat = <(String, String, List<String>)>[
+  // 9.5.0: satu fitur sejak 9.4.2.
+  (
+    '9.5.0',
+    'Linimasa: harimu di peta',
+    [
+      'halaman Linimasa: tempat yang kamu singgahi dan perjalanan di '
+          'antaranya, di peta dan sebagai daftar. Ketuk barisnya untuk melihat '
+          'letaknya, ketuk pensil untuk memberi nama tempat',
+      'kotak Lokasi di Hari ini punya tombol Peta',
+      'menghapus riwayat lokasi ikut membuang peta dan salinan halaman yang '
+          'tersimpan di HP',
+    ],
+  ),
   // 9.4.2: teks yang ketinggalan dari 9.4.0. 9.4.1 hanya sempat jadi berkas.
   (
     '9.4.2',
@@ -1147,7 +1160,7 @@ class AboutScreen extends StatelessWidget {
             warna: C.biru,
             judul: 'Tersambung ke web',
             isi:
-                'Masuk sekali, lalu Hari, Kalender, Tugas, Kebiasaan, Evaluasi, '
+                'Masuk sekali, lalu Hari, Linimasa, Kalender, Tugas, Kebiasaan, Evaluasi, '
                 'Ringkasan, Jurnal, Rekaman, dan Chat ada di sidebar. Blok '
                 'Catatan tersinkron dua arah selama aplikasi terbuka. Tanpa '
                 'masuk, Catatan tetap jalan seperti biasa.',

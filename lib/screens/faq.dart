@@ -284,6 +284,17 @@ const kFaq = <FaqButir>[
         'pertama sesudah berangkat bisa terlambat beberapa menit.',
   ),
   FaqButir(
+    id: 'linimasa-peta',
+    kategori: 'Internet',
+    tanya: 'Siapa yang tahu daerah yang kubuka di Linimasa?',
+    jawab:
+        'Gambar petanya diambil dari OpenStreetMap, jadi server mereka tahu '
+        'potongan peta mana yang diminta HP-mu. Titik lokasi, nama tempat, dan '
+        'akunmu tidak ikut dikirim ke sana.\n\n'
+        'Potongan yang sudah diambil disimpan di HP supaya tidak diminta '
+        'berulang. Hapus riwayat lokasi di Pengaturan web ikut membuangnya.',
+  ),
+  FaqButir(
     id: 'ai-kunci',
     kategori: 'Internet',
     tanya: 'Apa yang dikirim ke AI?',

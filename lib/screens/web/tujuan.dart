@@ -5,6 +5,7 @@ import 'evaluasi.dart';
 import 'hari.dart';
 import 'jurnal.dart';
 import 'kalender.dart';
+import 'linimasa.dart';
 import 'rekaman.dart';
 import 'umum.dart';
 
@@ -27,6 +28,7 @@ Future<void> bukaTautan(BuildContext c, String ke) async {
       'Kalender',
       KalenderLayar(tgl: tgl, sehari: b.length > 2 && b[2] == 'hari'),
     ),
+    'linimasa' => ('Linimasa', LinimasaLayar(tgl: tgl)),
     'tugas' => ('Tugas', const TugasLayar()),
     'kebiasaan' => ('Kebiasaan', KebiasaanLayar(tgl: tgl)),
     'ringkasan' => ('Ringkasan', const RingkasanLayar()),

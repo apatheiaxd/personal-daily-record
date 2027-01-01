@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../server.dart';
 import '../../sinkron.dart';
 import '../../theme.dart';
+import '../../ubin.dart';
 import 'umum.dart';
 
 /// Halaman yang bisa dibuka pertama kali, urutannya sama dengan menu.
@@ -11,6 +12,7 @@ const kHalaman = [
   ('catatan', 'Catatan', Icons.sticky_note_2_outlined),
   ('kalender', 'Kalender', Icons.calendar_month_outlined),
   ('hari', 'Hari ini', Icons.wb_sunny_outlined),
+  ('linimasa', 'Linimasa', Icons.route_outlined),
   ('evaluasi', 'Evaluasi', Icons.fact_check_outlined),
   ('ringkasan', 'Ringkasan', Icons.insights_rounded),
   ('jurnal', 'Jurnal', Icons.menu_book_outlined),
@@ -242,13 +244,18 @@ class _SetelanWebLayarState extends State<SetelanWebLayar> {
           alignment: Alignment.centerLeft,
           child: TombolTeks(
             'Hapus riwayat lokasi',
-            () => m.pastikan(
-              'Hapus riwayat lokasi',
-              'Semua titik dan daftar singgah dihapus dan tidak bisa dikembalikan. Nama '
-                  'tempat tetap.',
-              'DELETE',
-              'lokasi',
-            ),
+            () async {
+              final ya = await m.pastikan(
+                'Hapus riwayat lokasi',
+                'Semua titik dan daftar singgah dihapus dan tidak bisa dikembalikan. Nama '
+                    'tempat tetap.',
+                'DELETE',
+                'lokasi',
+              );
+              if (!ya) return;
+              await Server.buangSalinan();
+              await Ubin.buang();
+            },
             warna: C.merah,
           ),
         ),
