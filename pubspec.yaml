@@ -45,7 +45,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # 9.4.2: perbaikan teks (9.4.1+29 tidak diterbitkan). versionCode naik ke 30.
 # 9.5.0: satu fitur, Linimasa berpeta (1 Jan 2027). versionCode naik ke 31.
 # 9.5.1: satu perbaikan, pemeriksaan pembaruan. versionCode naik ke 32.
-version: 9.5.1+32
+# 9.6.0: tempat yang dikunjungi dan batas singgah. versionCode naik ke 33.
+# 9.7.0: Timeline Google Maps. versionCode naik ke 34.
+version: 9.7.0+34
 
 environment:
   sdk: ^3.12.2

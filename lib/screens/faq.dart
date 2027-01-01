@@ -292,7 +292,23 @@ const kFaq = <FaqButir>[
         'potongan peta mana yang diminta HP-mu. Titik lokasi, nama tempat, dan '
         'akunmu tidak ikut dikirim ke sana.\n\n'
         'Potongan yang sudah diambil disimpan di HP supaya tidak diminta '
-        'berulang. Hapus riwayat lokasi di Pengaturan web ikut membuangnya.',
+        'berulang. Hapus riwayat lokasi di Pengaturan web ikut membuangnya.\n\n'
+        'Tombol Lihat di Google Maps, kalau kamu ketuk, membuka tempat itu di '
+        'Google Maps, jadi Google tahu letak yang kamu lihat.',
+  ),
+  FaqButir(
+    id: 'timeline-google',
+    kategori: 'Internet',
+    tanya: 'Bagaimana memindahkan Timeline dari Google Maps?',
+    jawab:
+        'Di Pengaturan web bagian Lokasi, ketuk Impor Timeline lalu pilih '
+        'Timeline.json hasil ekspor dari HP Android. Berkasnya dikirim ke '
+        'servermu, tidak ke tempat lain. Mengimpor ulang tidak membuat isinya '
+        'dobel.\n\n'
+        'Ekspor Timeline menyimpan seluruh riwayatmu dalam bentuk yang sama. '
+        'Google tidak menyertakan nama tempat, jadi yang belum kamu beri nama '
+        'tampil dengan nama dari peta kalau servermu mengirimkannya, '
+        'selain itu Tanpa nama.',
   ),
   FaqButir(
     id: 'ai-kunci',

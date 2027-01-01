@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../server.dart';
 import '../../theme.dart';
+import '../../timeline.dart';
 import 'evaluasi.dart';
 import 'tujuan.dart';
 import 'umum.dart';
@@ -347,13 +350,26 @@ Future<void> _hapusAcara(MuatState m, Peta a, bool berulang) => berulang
 /// Nama cukup sekali; tempat yang sama dikenali di hari lain.
 Future<void> namaiTempat(MuatState m, Peta x) => m.form(
   DialogIsian(
-    judul: x.ada('nama') ? x.teks('nama') : 'Beri nama tempat',
+    judul: x.ada('nama') || x.ada('namaPeta') ? namaTempat(x) : 'Beri nama tempat',
     isi: (f) => [
       Text(
         '${tglPendek(x.teks('tgl'))}, ${titik(x['jam'])} sampai ${titik(x['sampai'])}',
         style: kRedup,
       ),
-      f.teks('nama', 'Nama tempat', awal: x['nama'], maks: 60),
+      if (x.ada('placeId'))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TombolTeks('Lihat di Google Maps', () => unawaited(Timeline.bukaPeta(x))),
+        ),
+      if (!x.ada('nama') && x.ada('namaPeta'))
+        Text('Nama ini dari peta. Simpan kalau benar, atau ganti.', style: kRedup),
+      // Nama dari peta tinggal disetujui; panjangnya dibatasi server.
+      f.teks(
+        'nama',
+        'Nama tempat',
+        awal: x.ada('nama') ? x['nama'] : x.teks('namaPeta').characters.take(60).toString(),
+        maks: 60,
+      ),
     ],
     simpan: (f) => m.kirimForm('POST', 'singgah/${x['id']}', {'nama': f.nilai('nama')}),
   ),
@@ -486,7 +502,7 @@ class _HariLayarState extends State<HariLayar> {
             [
             for (final x in singgah)
               Baris(
-                x.ada('nama') ? x.teks('nama') : 'Tanpa nama',
+                namaTempat(x),
                 ket: 'sampai ${titik(x['sampai'])}',
                 kiri: Jam(titik(x['jam'])),
                 onTap: () => namaiTempat(m, {'tgl': tgl, ...x}),

@@ -235,6 +235,8 @@ class Server {
     String? kunci,
     bool sesi = true,
     List<int>? mentah,
+    File? berkas,
+    void Function(int)? maju,
   }) async {
     final h = klien()..connectionTimeout = const Duration(seconds: 12);
     try {
@@ -243,11 +245,24 @@ class Server {
       if (mentah != null) {
         r.headers.contentType = ContentType('application', 'octet-stream');
         r.add(mentah);
+      } else if (berkas != null) {
+        // Dialirkan, tidak pernah utuh di memori.
+        r.headers.contentType = ContentType('application', 'json');
+        r.contentLength = await berkas.length();
+        var n = 0;
+        await r
+            .addStream(
+              berkas.openRead().map((b) {
+                maju?.call(n += b.length);
+                return b;
+              }),
+            )
+            .timeout(const Duration(minutes: 5));
       } else if (badan != null) {
         r.headers.contentType = ContentType('application', 'json', charset: 'utf-8');
         r.add(utf8.encode(jsonEncode(badan)));
       }
-      final j = await r.close().timeout(const Duration(seconds: 45));
+      final j = await r.close().timeout(Duration(seconds: berkas == null ? 45 : 300));
       final teks = await utf8.decodeStream(j).timeout(const Duration(seconds: 45));
       Peta isi = {};
       try {
@@ -317,10 +332,26 @@ class Server {
   static Future<Peta> kirimMentah(String jalur, List<int> isi) async =>
       (await _panggil('POST', '$_alamat/api/$jalur', null, mentah: isi)).isi;
 
+  /// Kirim isi satu berkas sebagai aliran. [maju] = jumlah byte yang terkirim.
+  static Future<Peta> kirimBerkas(String jalur, File f, {void Function(int)? maju}) async =>
+      (await _panggil('POST', '$_alamat/api/$jalur', null, berkas: f, maju: maju)).isi;
+
+  /// Unduh jawaban [jalur] ke [f] dari awal.
+  static Future<void> unduhKe(String jalur, File f, {void Function(int)? maju}) async {
+    if (await f.exists()) await f.delete();
+    await _unduh(jalur, f, maju: (n, _) => maju?.call(n));
+  }
+
   /// Unduh isi satu berkas ke [paruh], disambung bila sudah ada sebagiannya.
   /// Mengembalikan nama berkasnya menurut server.
   static Future<String> unduh(
     int id,
+    File paruh, {
+    void Function(int masuk, int dari)? maju,
+  }) => _unduh('berkas/$id', paruh, maju: maju);
+
+  static Future<String> _unduh(
+    String jalur,
     File paruh, {
     void Function(int masuk, int dari)? maju,
   }) async {
@@ -328,7 +359,7 @@ class Server {
     IOSink? keluar;
     try {
       final ada = await paruh.exists() ? await paruh.length() : 0;
-      final r = await h.getUrl(Uri.parse('$_alamat/api/berkas/$id'));
+      final r = await h.getUrl(Uri.parse('$_alamat/api/$jalur'));
       _kepala(r);
       if (ada > 0) r.headers.set(HttpHeaders.rangeHeader, 'bytes=$ada-');
       final j = await r.close().timeout(const Duration(seconds: 45));

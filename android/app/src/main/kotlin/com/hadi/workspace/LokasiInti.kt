@@ -163,8 +163,9 @@ class KirimLokasi(private val alamat: String, private val token: String) {
 /**
  * Memutuskan kapan HP dianggap diam, supaya pencarian lokasi bisa berhenti.
  *
- * Diam = tetap di sekitar satu jangkar selama sepuluh menit (syarat singgah di
- * server). Terbangun lalu ternyata masih di tempat yang sama cukup empat
+ * Diam = tetap di sekitar satu jangkar selama sepuluh menit. Batas
+ * singgah dihitung server dan boleh lebih pendek: sebelum dianggap diam,
+ * titiknya tetap direkam tiap selang. Terbangun lalu ternyata masih di tempat yang sama cukup empat
  * menit: berjalan ke dapur tak perlu dibayar sepuluh menit GPS.
  */
 class PenentuGerak(

@@ -40,11 +40,16 @@ class MainActivity : FlutterFragmentActivity() {
     private val reqPickJson = 7101
     private val reqSaveJson = 7102
     private val reqTranskrip = 7391
+    private val reqTimelinePilih = 7392
+    private val reqTimelineSimpan = 7393
     private val reqKamera = 7105
     private val reqFotoGaleri = 7106
 
     /** Isi yang menunggu ditulis setelah user memilih lokasi simpan. */
     private var isiTertunda: String? = null
+
+    /** Berkas yang menunggu disalin ke tempat yang dipilih pemiliknya. */
+    private var berkasTertunda: java.io.File? = null
 
     /** Hasil pemilihan file baru tiba di onActivityResult, jauh setelah
      *  panggilan Dart-nya kembali — jadi `result`-nya dititipkan dulu. */
@@ -824,8 +829,59 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
 
+                // ── Timeline Google Maps ───────────────────────────────
+                //
+                // Berkasnya puluhan MB, jadi disalin sebagai aliran dan yang
+                // menyeberang ke Dart hanya jalurnya.
+                "timelinePilih" -> pilih(
+                    result, reqTimelinePilih,
+                    Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*")
+                )
+
+                "timelineSimpan" -> {
+                    val f = java.io.File(call.argument<String>("jalur") ?: "")
+                    if (f.parentFile != Timeline.folder(this) || !f.exists()) {
+                        result.error("IO_FAILED", "Berkasnya tidak ada.", null)
+                    } else {
+                        if (pending == null) berkasTertunda = f
+                        pilih(
+                            result, reqTimelineSimpan,
+                            Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("application/json")
+                                .putExtra(Intent.EXTRA_TITLE, "Timeline.json")
+                        )
+                    }
+                }
+
+                // Hanya Google Maps, supaya jalur ini tidak bisa dipakai
+                // membuka alamat lain.
+                "bukaPeta" -> {
+                    val u = Uri.parse(call.argument<String>("url") ?: "")
+                    result.success(
+                        u.scheme == "https" && u.host == "www.google.com" &&
+                            u.path?.startsWith("/maps/") == true && coba(Intent(Intent.ACTION_VIEW, u))
+                    )
+                }
+
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun pilih(result: MethodChannel.Result, kode: Int, niat: Intent) {
+        if (pending != null) {
+            result.error("BUSY", "masih ada pemilihan berjalan", null)
+            return
+        }
+        pending = result
+        try {
+            startActivityForResult(niat, kode)
+        } catch (e: Throwable) {
+            pending = null
+            result.error("NO_PICKER", "Tak ada aplikasi pemilih file.", null)
         }
     }
 
@@ -997,6 +1053,24 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 } ?: throw IllegalStateException("File tak terbaca.")
                 mapOf("nama" to namaBerkas(uri), "isi" to o.toString("UTF-8"))
+            }
+            return
+        }
+
+        if (requestCode == reqTimelinePilih || requestCode == reqTimelineSimpan) {
+            val p = pending ?: return
+            pending = null
+            val f = berkasTertunda
+            berkasTertunda = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                p.success(null)
+            } else if (requestCode == reqTimelinePilih) {
+                diLatar(p, "IO_FAILED") { Timeline.ambil(this, uri) }
+            } else if (f != null) {
+                diLatar(p, "IO_FAILED") { Timeline.simpan(this, f, uri) }
+            } else {
+                p.success(null)
             }
             return
         }

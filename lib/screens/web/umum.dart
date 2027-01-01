@@ -18,6 +18,13 @@ const kSamar = ['subuh', 'pagi', 'siang', 'sore', 'malam'];
 /// Kuning = disimpulkan AI dan belum dicek pemiliknya.
 const kKuning = Color(0xFFD39A00);
 
+/// Nama dari pemiliknya, lalu nama di peta, lalu apa adanya.
+String namaTempat(Map<String, dynamic> x) => x.ada('nama')
+    ? x.teks('nama')
+    : x.ada('namaPeta')
+    ? x.teks('namaPeta')
+    : 'Tanpa nama';
+
 DateTime bacaTgl(String t) => DateTime.parse('${t}T00:00:00Z');
 String tulisTgl(DateTime d) => d.toIso8601String().substring(0, 10);
 String geserTgl(String t, int n) => tulisTgl(bacaTgl(t).add(Duration(days: n)));
@@ -587,7 +594,14 @@ class PilihTgl extends StatelessWidget {
             final d = await pilihTanggal(context, tgl, maks: maks);
             if (d != null) ke(d);
           },
-          child: Text(tglPendek(tgl), textAlign: TextAlign.center, style: kBlockNama),
+          child: Text(
+            // Riwayatnya bisa bertahun-tahun ke belakang.
+            tgl.substring(0, 4) == hariIniLokal().substring(0, 4)
+                ? tglPendek(tgl)
+                : '${tglPendek(tgl)} ${tgl.substring(0, 4)}',
+            textAlign: TextAlign.center,
+            style: kBlockNama,
+          ),
         ),
       ),
       IkonKecil(

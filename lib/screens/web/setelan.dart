@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../server.dart';
 import '../../sinkron.dart';
 import '../../theme.dart';
+import '../../timeline.dart';
 import '../../ubin.dart';
 import 'umum.dart';
 
@@ -214,6 +215,14 @@ class _SetelanWebLayarState extends State<SetelanWebLayar> {
           (365, '1 tahun'),
           (0, 'selamanya'),
         ]),
+        // Server lama belum mengenal setelan ini.
+        if (l.ada('singgah'))
+          pilih('Dihitung singgah sesudah diam', 'singgah', const [
+            (5, '5 menit'),
+            (10, '10 menit'),
+            (15, '15 menit'),
+            (30, '30 menit'),
+          ]),
         for (final p in l.daftar('perangkat'))
           Baris(
             p.teks('nama'),
@@ -240,6 +249,7 @@ class _SetelanWebLayarState extends State<SetelanWebLayar> {
               () => m.tulis('DELETE', 'tempat/${t['id']}'),
             ),
           ),
+        TombolTimeline(m),
         Align(
           alignment: Alignment.centerLeft,
           child: TombolTeks(
@@ -350,6 +360,75 @@ class _SetelanWebLayarState extends State<SetelanWebLayar> {
         ),
     ]);
   }
+}
+
+/// Impor dan ekspor riwayat lokasi sebentuk Timeline Google Maps.
+class TombolTimeline extends StatefulWidget {
+  final MuatState m;
+  const TombolTimeline(this.m, {super.key});
+
+  @override
+  State<TombolTimeline> createState() => _TombolTimelineState();
+}
+
+class _TombolTimelineState extends State<TombolTimeline> {
+  /// Yang sedang berjalan, misalnya "Mengirim 40%". Null = tidak ada.
+  String? _langkah;
+
+  void _ke(String? l) {
+    if (mounted && l != _langkah) setState(() => _langkah = l);
+  }
+
+  Future<void> _jalankan(String awal, Future<String?> Function() f) async {
+    if (_langkah != null) return;
+    _ke(awal);
+    String? kabar;
+    try {
+      kabar = await f();
+    } on GalatServer catch (e) {
+      kabar = e.pesan;
+    } catch (_) {
+      kabar = 'Berkasnya tidak bisa diolah. Cek ruang HP.';
+    }
+    _ke(null);
+    if (kabar != null && mounted) kabarkan(context, kabar);
+  }
+
+  Future<void> _impor() => _jalankan('Memilih berkas', () async {
+    final j = await Timeline.impor(
+      maju: (b) => _ke(b >= 1 ? 'Mengimpor' : 'Mengirim ${(b * 100).floor()}%'),
+    );
+    if (j == null) return null;
+    if (widget.m.mounted) await widget.m.segar();
+    return '${j.kunjungan} kunjungan dan ${j.perjalanan} perjalanan masuk.';
+  });
+
+  Future<void> _ekspor() => _jalankan('Mengambil', () async {
+    final ya = await Timeline.ekspor(
+      maju: (n) => _ke('Mengambil ${(n / 1048576).toStringAsFixed(0)} MB'),
+    );
+    return ya ? 'Timeline.json tersimpan.' : null;
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          TombolTeks('Impor Timeline', _langkah == null ? _impor : null),
+          TombolTeks('Ekspor Timeline', _langkah == null ? _ekspor : null),
+        ],
+      ),
+      if (_langkah != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_langkah!, style: kRedup),
+        ),
+    ],
+  );
 }
 
 /// Keadaan sinkron: kapan terakhir, apa yang menunggu, dan apa yang ditolak.

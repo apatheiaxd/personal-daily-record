@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:workspace/lokasi.dart';
 import 'package:workspace/models.dart';
 import 'package:workspace/screens/catatan.dart';
@@ -17,6 +18,7 @@ import 'package:workspace/screens/web/hari.dart';
 import 'package:workspace/screens/web/jurnal.dart';
 import 'package:workspace/screens/web/kalender.dart';
 import 'package:workspace/screens/web/linimasa.dart';
+import 'package:workspace/timeline.dart';
 import 'package:workspace/screens/web/rekaman.dart';
 import 'package:workspace/screens/web/setelan.dart';
 import 'package:workspace/screens/web/umum.dart';
@@ -59,6 +61,12 @@ class _Perantara {
   final int tujuan;
   late HttpServer srv;
   bool mati = false;
+
+  /// Putuskan di tengah jawaban.
+  bool potong = false;
+
+  /// Ubah jawaban JSON, untuk kolom yang belum dikirim server di paket uji.
+  void Function(Map<String, dynamic>)? sunting;
   int telanJawaban = 0;
   String? hanya;
   final jejak = <String>[];
@@ -85,7 +93,12 @@ class _Perantara {
         q.contentLength = isi.length;
         q.add(isi);
         final j = await q.close();
-        final badan = await j.fold<List<int>>([], (a, b) => a..addAll(b));
+        var badan = await j.fold<List<int>>([], (a, b) => a..addAll(b));
+        if (sunting != null && '${j.headers.contentType}'.contains('json')) {
+          final o = jsonDecode(utf8.decode(badan)) as Map<String, dynamic>;
+          sunting!(o);
+          badan = utf8.encode(jsonEncode(o));
+        }
         final cocok = hanya == null || '${r.method} ${r.uri.path}'.startsWith(hanya!);
         if (telanJawaban > 0 && cocok) {
           telanJawaban--;
@@ -100,6 +113,11 @@ class _Perantara {
             }
           }
         });
+        if (potong) {
+          r.response.add(badan.sublist(0, badan.length ~/ 2));
+          await r.response.close();
+          return;
+        }
         r.response.contentLength = badan.length;
         if (r.method != 'HEAD') r.response.add(badan);
         await r.response.close();
@@ -121,6 +139,8 @@ void main() {
   var berbayar = false;
   final rahasia = <String, String>{};
 
+  File? timelineMasuk;
+  String? petaDibuka;
   setUp(() {
     // Tidak ada uji yang boleh meminta gambar peta ke server sungguhan.
     Ubin.alamatUji = 'http://127.0.0.1:1/{z}/{x}/{y}.png';
@@ -143,6 +163,17 @@ void main() {
           case 'rahasiaBaca':
             final x = rahasia[(a as Map)['nama']];
             return x == null || x.isEmpty ? null : x;
+          case 'timelinePilih':
+            final asal = timelineMasuk;
+            if (asal == null) return null;
+            final f = File('${tmp.path}/timeline/masuk.json')..createSync(recursive: true);
+            return asal.copySync(f.path).path;
+          case 'timelineSimpan':
+            File((a as Map)['jalur'] as String).copySync('${tmp.path}/hasil.json');
+            return true;
+          case 'bukaPeta':
+            petaDibuka = (a as Map)['url'] as String;
+            return true;
           case 'fotoMini':
             return Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
         }
@@ -528,6 +559,14 @@ void main() {
         }
       }
 
+      /// Menunggu sesuatu muncul; gagal kalau tidak muncul sampai batasnya.
+      Future<void> sampai(WidgetTester t, Finder f, [int batas = 120]) async {
+        for (var i = 0; i < batas && f.evaluate().isEmpty; i++) {
+          await tunggu(t, 1);
+        }
+        expect(f, findsOneWidget);
+      }
+
       Future<void> pasang(WidgetTester t, Widget w, {double huruf = 1}) async {
         t.view.physicalSize = const Size(720, 1520);
         t.view.devicePixelRatio = 2;
@@ -790,6 +829,333 @@ void main() {
           await ubin.close(force: true);
           await selesai();
         });
+      });
+
+      testWidgets('linimasa: tempat yang dikunjungi, kapan saja, dan batas singgah', (t) async {
+        final kemarin = geserTgl(hariIniLokal(), -1);
+        await t.runAsync(() async {
+          await mulai();
+          Ubin.alamatUji = 'http://127.0.0.1:1/{z}/{x}/{y}.png';
+          await isiLokasi(kemarin);
+        });
+        Finder pin() => find.descendant(of: find.byType(MarkerLayer), matching: find.byType(Text));
+
+        for (final huruf in [1.6, 1.0]) {
+          await pasang(t, HalamanWeb('Linimasa', child: LinimasaLayar(tgl: kemarin)), huruf: huruf);
+          await tunggu(t, 4);
+          await t.tap(find.text('Tempat'));
+          await tunggu(t, 16);
+          expect(t.takeException(), isNull, reason: 'huruf $huruf');
+          expect(find.text('Tempat yang anda kunjungi'), findsOneWidget);
+          // Rumah dua kali, warung dan kampus sekali; yang tersering dulu.
+          final angka = t.widgetList<Text>(find.textContaining(RegExp(r'^\(\d+\)$'))).map((w) => w.data);
+          // Huruf besar: baris ketiganya belum terlihat, jadi belum dibangun.
+          expect(angka, ['(2)', '(1)', if (huruf == 1.0) '(1)']);
+          expect([for (final w in t.widgetList<Text>(pin())) w.data], ['1', '2', '3']);
+          await t.tap(find.text('(2)'));
+          await t.pump();
+          expect(t.takeException(), isNull, reason: 'huruf $huruf, daftarnya dibuka');
+          if (huruf == 1.0) break;
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 1));
+        }
+
+        final d = DateTime.parse('${kemarin}T00:00:00Z');
+        const bulan = [
+          'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
+          'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
+        final tanggal = '${d.day} ${bulan[d.month - 1]} ${d.year}';
+        final kunjungan = [
+          for (final w in t.widgetList<Text>(find.textContaining(tanggal))) w.data!,
+        ];
+        expect(kunjungan, hasLength(2));
+        expect(kunjungan.last, startsWith('${kHari[d.weekday % 7]}, 06.00 sampai 07.0'));
+        expect(kunjungan.first, contains('14.'), reason: 'yang terbaru di atas');
+
+        // Petanya memuat semua tempat, lalu mendekat ke yang diketuk.
+        MapCamera kamera() => MapCamera.of(t.element(pin().first));
+        final awal = kamera();
+        for (final m in t.widget<MarkerLayer>(find.byType(MarkerLayer)).markers) {
+          expect(awal.visibleBounds.contains(m.point), isTrue);
+        }
+        await t.tap(find.text('Tanpa nama').first);
+        await tunggu(t, 3);
+        expect(kamera().zoom, greaterThan(awal.zoom));
+
+        // Nama diberi; daftar yang dibuka tetap terbuka.
+        await t.tap(find.byTooltip('Beri nama').first);
+        await tunggu(t, 4);
+        await t.enterText(find.byType(TextField), 'Rumah uji');
+        await t.tap(find.text('Simpan'));
+        await tunggu(t, 12);
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('Rumah uji'), findsOneWidget);
+        expect(find.textContaining(tanggal), findsNWidgets(2));
+
+        // Ketuk kunjungannya: hari itu terbuka.
+        await t.tap(find.textContaining(tanggal).first);
+        await tunggu(t, 10);
+        expect(t.takeException(), isNull);
+        expect(find.textContaining('3 tempat'), findsOneWidget);
+        expect(find.text('Rumah uji', skipOffstage: false), findsNWidgets(2));
+        expect(find.text('Tempat yang anda kunjungi'), findsNothing);
+
+        // Kembali ke Tempat tanpa jaringan: salinannya yang tampil.
+        p.mati = true;
+        await t.tap(find.text('Tempat'));
+        await tunggu(t, 30);
+        expect(find.text('(2)'), findsOneWidget);
+        expect(find.textContaining('Tidak tersambung'), findsOneWidget);
+        p.mati = false;
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+
+        // Batas singgah: 30 menit membuang warung yang hanya 30 menit kurang.
+        await pasang(t, const HalamanWeb('Pengaturan', child: SetelanWebLayar()));
+        await tunggu(t, 4);
+        final batas = find.text('Dihitung singgah sesudah diam');
+        await t.scrollUntilVisible(batas, 200, scrollable: find.byType(Scrollable).first);
+        await t.pump();
+        await t.tap(batas, warnIfMissed: false);
+        await t.pump(const Duration(milliseconds: 400));
+        await t.tap(find.text('30 menit').last);
+        await tunggu(t, 12);
+        await t.runAsync(() async {
+          expect((await Server.kirim('GET', 'setelan')).peta('lokasi')!['singgah'], 30);
+        });
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+        await t.runAsync(selesai);
+      });
+
+      // Semua koordinat dan id karangan. Rumah didatangi tiap hari, tempat lain
+      // sekali; hari terakhir punya toko di dalam pasar.
+      String timelineUji(int banyak) {
+        String dua(int n) => '$n'.padLeft(2, '0');
+        String w(int hari, int jam, int menit) {
+          final d = DateTime.utc(2026, 1, 1).add(Duration(days: hari));
+          return '${d.year}-${dua(d.month)}-${dua(d.day)}T${dua(jam)}:${dua(menit)}:00.000+08:00';
+        }
+
+        Map<String, Object?> jam(int h, int a, int z) => {
+          'startTime': w(h, a ~/ 60, a % 60), 'endTime': w(h, z ~/ 60, z % 60),
+          'startTimeTimezoneUtcOffsetMinutes': 480, 'endTimeTimezoneUtcOffsetMinutes': 480,
+        };
+        String ll(double a, double b) => '$a°, $b°';
+        Map<String, Object?> datang(int h, int a, int z, double lat, double lon, String id, [int tingkat = 0]) => {
+          ...jam(h, a, z),
+          'visit': {
+            'hierarchyLevel': tingkat, 'probability': 0.8,
+            'topCandidate': {
+              'placeId': id, 'semanticType': id == 'idRumah' ? 'INFERRED_HOME' : 'UNKNOWN', 'probability': 1,
+              'placeLocation': {'latLng': ll(lat, lon)},
+            },
+          },
+        };
+        Map<String, Object?> pergi(int h, int a, int z, String p, String q, String tipe) => {
+          ...jam(h, a, z),
+          'activity': {
+            'start': {'latLng': p}, 'end': {'latLng': q}, 'distanceMeters': 5012.5, 'probability': 0.5,
+            'topCandidate': {'type': tipe, 'probability': 0.5},
+          },
+        };
+        final rumah = ll(-1.24, 116.85), isi = <Object>[];
+        for (var i = 0; i < banyak; i++) {
+          final lat = -1.0 - (i % 20) * 0.02, lon = 116.5 + (i ~/ 20) * 0.02;
+          isi
+            ..add(datang(i, 360, 420, -1.24, 116.85, 'idRumah'))
+            ..add(pergi(i, 420, 440, rumah, ll(lat, lon), 'MOTORCYCLING'))
+            ..add(datang(i, 440, 720, lat, lon, 'id$i'));
+          if (i == banyak - 1) isi.add(datang(i, 500, 530, lat + .0004, lon, 'idToko', 1));
+          isi.add(pergi(i, 720, 740, ll(lat, lon), rumah, 'IN_TRAIN'));
+        }
+        return jsonEncode({
+          'semanticSegments': isi,
+          'rawSignals': <Object>[],
+          'userLocationProfile': {'frequentPlaces': <Object>[], 'persona': {'travelModeAffinities': <Object>[]}},
+        });
+      }
+
+      bool sisa() => Directory('${tmp.path}/timeline').existsSync();
+
+      test('Timeline: impor, ekspor sama, yang salah atau terputus tidak meninggalkan berkas', () async {
+        await mulai();
+        final asal = File('${tmp.path}/Timeline-asal.json')..writeAsStringSync(timelineUji(40));
+        timelineMasuk = null;
+        expect(await Timeline.impor(), isNull, reason: 'batal memilih');
+
+        timelineMasuk = asal;
+        final maju = <double>[];
+        final j = (await Timeline.impor(maju: maju.add))!;
+        expect((j.kunjungan, j.perjalanan), (81, 80));
+        expect(maju.last, 1);
+        expect(sisa(), isFalse, reason: 'riwayat lokasi tidak ditinggal di HP');
+
+        expect(await Timeline.ekspor(), isTrue);
+        final hasil = File('${tmp.path}/hasil.json');
+        expect(jsonDecode(hasil.readAsStringSync()), jsonDecode(asal.readAsStringSync()));
+        expect(sisa(), isFalse);
+
+        // Yang diekspor bisa diimpor lagi, dan tidak jadi dobel.
+        timelineMasuk = hasil;
+        expect((await Timeline.impor())!.kunjungan, 81);
+        final t = (await Server.kirim('GET', 'linimasa/tempat')).daftar('tempat');
+        expect(t.first['n'], 40);
+
+        hasil.deleteSync();
+        timelineMasuk = File('${tmp.path}/lain.json')..writeAsStringSync('{}');
+        await expectLater(
+          Timeline.impor(),
+          throwsA(isA<GalatServer>().having((e) => e.http, 'kode', 422)),
+        );
+        p.potong = true;
+        await expectLater(Timeline.ekspor(), throwsA(isA<GalatServer>()));
+        p.potong = false;
+        expect(hasil.existsSync(), isFalse, reason: 'yang terpotong tidak disimpan');
+        p.mati = true;
+        timelineMasuk = asal;
+        await expectLater(Timeline.impor(), throwsA(isA<GalatServer>()));
+        p.mati = false;
+        expect(sisa(), isFalse);
+        expect(Server.masuk, isTrue);
+        await selesai();
+      });
+
+      testWidgets('Timeline: jenis perjalanan, tempat di dalam tempat, dan ratusan tempat', (t) async {
+        await t.runAsync(() async {
+          await mulai();
+          Ubin.alamatUji = 'http://127.0.0.1:1/{z}/{x}/{y}.png';
+          timelineMasuk = File('${tmp.path}/Timeline-asal.json')..writeAsStringSync(timelineUji(300));
+          await Timeline.impor();
+        });
+        for (final huruf in [1.6, 1.0]) {
+          await pasang(t, const HalamanWeb('Linimasa', child: LinimasaLayar(tgl: '2026-10-27')), huruf: huruf);
+          await tunggu(t, 5);
+          expect(t.takeException(), isNull, reason: 'huruf $huruf');
+          expect(find.textContaining('Naik motor 5,0 km · Naik kereta 5,0 km · 2 tempat'), findsOneWidget);
+          if (huruf == 1.0) break;
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 1));
+        }
+        expect(find.textContaining('27 Okt 2026'), findsOneWidget);
+        expect(find.byIcon(Icons.two_wheeler_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.train_outlined, skipOffstage: false), findsOneWidget);
+        // Toko di dalam pasar: diketuk untuk diberi nama, bisa dibuka di peta Google.
+        final toko = find.textContaining('08.20 sampai 08.50');
+        await t.ensureVisible(toko);
+        await t.pump();
+        await t.tap(toko);
+        await tunggu(t, 4);
+        await t.tap(find.text('Lihat di Google Maps'));
+        await tunggu(t, 2);
+        final u = Uri.parse(petaDibuka!);
+        expect((u.host, u.path, u.queryParameters['query_place_id']), ('www.google.com', '/maps/search/', 'idToko'));
+        expect(u.queryParameters['query'], contains('116.'));
+        await t.tap(find.text('Batal'));
+        await tunggu(t, 4);
+
+        await t.tap(find.text('Tempat'));
+        await tunggu(t, 12);
+        expect(t.takeException(), isNull);
+        expect(find.text('(300)'), findsOneWidget);
+        expect(find.byType(IkonKecil, skipOffstage: false).evaluate().length, lessThan(40), reason: 'hanya yang terlihat dibangun');
+        // Membuka ratusan kunjungan tetap hanya membangun yang terlihat.
+        await t.tap(find.text('(300)'));
+        await t.pump();
+        final baris = find.textContaining(RegExp(r'06\.00 sampai 07\.00'), skipOffstage: false);
+        expect(baris.evaluate().length, inInclusiveRange(2, 40));
+        await t.tap(find.text('(300)'));
+        await t.pump();
+
+        // Pin yang bertumpuk disembunyikan; yang terjauh pun bisa diketuk.
+        final tanda = t.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
+        expect(tanda.length, inInclusiveRange(10, 300));
+        final pin = find.descendant(of: find.byType(MarkerLayer), matching: find.byType(Text));
+        final nomor = [for (final w in t.widgetList<Text>(pin)) int.parse(w.data!)];
+        final jauh = nomor.reduce((a, b) => a > b ? a : b);
+        expect(jauh, greaterThan(50));
+        await t.tap(pin.at(nomor.indexOf(jauh)));
+        await tunggu(t, 20);
+        expect(t.takeException(), isNull);
+        final sorot = find.byWidgetPredicate(
+          (w) => w is Container && w.color == C.utama.withValues(alpha: .1),
+        );
+        expect(find.descendant(of: sorot, matching: find.text('$jauh')), findsOneWidget, reason: 'digulirkan sampai barisnya');
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+
+        // Tombolnya di Pengaturan.
+        await pasang(t, const HalamanWeb('Pengaturan', child: SetelanWebLayar()), huruf: 1.6);
+        await tunggu(t, 4);
+        await t.scrollUntilVisible(find.text('Ekspor Timeline'), 200, scrollable: find.byType(Scrollable).first);
+        await t.pump();
+        expect(t.takeException(), isNull);
+        await t.ensureVisible(find.text('Impor Timeline'));
+        await t.pump();
+        await t.tap(find.text('Impor Timeline'));
+        await sampai(t, find.text('601 kunjungan dan 600 perjalanan masuk.'));
+        await t.tap(find.text('Ekspor Timeline'));
+        await sampai(t, find.text('Timeline.json tersimpan.'));
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 6));
+        await t.runAsync(selesai);
+      });
+
+      testWidgets('nama dari peta: dipakai kalau belum diberi nama, tinggal disetujui', (t) async {
+        expect(namaTempat({'nama': 'Kos', 'namaPeta': 'Hotel Uji'}), 'Kos');
+        expect(namaTempat({'nama': null, 'namaPeta': 'Hotel Uji'}), 'Hotel Uji');
+        expect(namaTempat({'nama': null, 'namaPeta': null}), 'Tanpa nama');
+        expect(namaTempat({'nama': null}), 'Tanpa nama');
+
+        final kemarin = geserTgl(hariIniLokal(), -1);
+        await t.runAsync(() async {
+          await mulai();
+          Ubin.alamatUji = 'http://127.0.0.1:1/{z}/{x}/{y}.png';
+          await isiLokasi(kemarin);
+          p.sunting = (j) {
+            for (final x in (j['urutan'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+              if (x['jenis'] == 'singgah' && x['nama'] == null) x['namaPeta'] = 'Hotel Uji';
+            }
+          };
+        });
+        await pasang(t, HalamanWeb('Linimasa', child: LinimasaLayar(tgl: kemarin)));
+        await tunggu(t, 8);
+        expect(find.text('Tanpa nama', skipOffstage: false), findsNothing);
+        expect(find.text('Hotel Uji'), findsWidgets);
+        await t.tap(find.byTooltip('Beri nama').first);
+        await tunggu(t, 4);
+        expect(find.textContaining('dari peta'), findsOneWidget);
+        expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Hotel Uji');
+        await t.tap(find.text('Simpan'));
+        await tunggu(t, 12);
+        expect(find.byTooltip('Ganti nama', skipOffstage: false), findsNWidgets(2));
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+        await t.runAsync(() async {
+          final d = await Server.kirim('GET', 'linimasa?tgl=$kemarin');
+          expect(d.daftar('urutan').first['nama'], 'Hotel Uji');
+          await selesai();
+        });
+      });
+
+      test('pin yang bertumpuk: yang di depan menang, semuanya muncul saat dekat', () {
+        const a = LatLng(-1.24, 116.85), b = LatLng(-1.2401, 116.8501), c = LatLng(-1.3, 117.2);
+        expect(pinTerbaca([a, b, c], 10), [0, 2]);
+        expect(pinTerbaca([b, a, c], 10), [0, 2]);
+        expect(pinTerbaca([a, b, c], 19), [0, 1, 2]);
+        expect(pinTerbaca(const [], 10), isEmpty);
+      });
+
+      test('kunjungan yang melewati tengah malam menyebut kedua hari', () {
+        expect(
+          kapanTeks({'tgl': '2027-03-10', 'jam': '15:24', 'tglSampai': '2027-03-10', 'sampai': '17:00'}),
+          'Rabu, 15.24 sampai 17.00, 10 Maret 2027',
+        );
+        expect(
+          kapanTeks({'tgl': '2026-12-31', 'jam': '21:05', 'tglSampai': '2027-01-01', 'sampai': '06:10'}),
+          'Kamis, 21.05, 31 Desember 2026 sampai Jumat, 06.10, 1 Januari 2027',
+        );
       });
 
       testWidgets('centang, tambah tugas, dan dialog acara sampai ke server', (t) async {

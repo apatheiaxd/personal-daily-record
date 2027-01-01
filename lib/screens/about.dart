@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faq.dart';
 import '../theme.dart';
 
-const kVersi = '9.5.1';
+const kVersi = '9.7.0';
 
 /// Riwayat versi, terbaru di atas.
 ///
@@ -13,6 +13,38 @@ const kVersi = '9.5.1';
 /// BERUBAH DARI SISI PEMAKAI — termasuk bug, karena bug yang disembunyikan
 /// membuat orang mengira dirinya yang salah pakai.
 const kRiwayat = <(String, String, List<String>)>[
+  // 9.7.0: Timeline Google Maps, menyusul yang sudah ada di web.
+  (
+    '9.7.0',
+    'Timeline seperti Google Maps',
+    [
+      'Linimasa membedakan jenis perjalanan: naik motor, mobil, kereta, feri, '
+          'dan seterusnya, juga tempat di dalam tempat',
+      'impor dan ekspor Timeline.json di Pengaturan, bagian Lokasi. Bentuknya '
+          'sama dengan yang dikeluarkan Google Maps',
+      'daftar Tempat tetap ringan walau isinya ratusan tempat. Pin yang '
+          'bertumpuk muncul saat petanya didekatkan',
+      'tempat yang belum kamu beri nama bisa memakai nama dari peta, '
+          'misalnya kantor, hotel, atau bandara. Muncul begitu servermu '
+          'mengirimkannya; kamu tinggal menyetujui atau menggantinya',
+      'tempat yang dikenal Google bisa dibuka di Google Maps dari dialog '
+          'namanya',
+    ],
+  ),
+  // 9.6.0: dua fitur, menyusul yang sudah ada di web.
+  (
+    '9.6.0',
+    'Tempat yang kamu kunjungi, dan kapan saja',
+    [
+      'Linimasa punya tampilan Tempat: semua tempat yang pernah kamu '
+          'singgahi, yang paling sering di atas. Ketuk angkanya untuk melihat '
+          'hari, jam, dan tanggal tiap kunjungan. Ketuk kunjungannya untuk '
+          'membuka hari itu di peta',
+      'batas singgah bisa dipilih di Pengaturan, bagian Lokasi: sesudah diam '
+          '5, 10, 15, atau 30 menit. Mengubahnya menghitung ulang yang sudah '
+          'terekam',
+    ],
+  ),
   // 9.5.1: satu perbaikan.
   (
     '9.5.1',
