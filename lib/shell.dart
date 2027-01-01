@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'lokasi.dart';
 import 'models.dart';
 import 'pembaruan.dart';
 import 'screens/about.dart';
@@ -53,6 +52,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   String _halaman = _pertama;
 
+  bool _sedangCek = false;
+  DateTime? _cekPada;
+  (int, DateTime)? _tawar;
+
   Widget _layar() => switch (_halaman) {
     'kalender' => const KalenderLayar(),
     'hari' => const HariLayar(),
@@ -75,16 +78,31 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _tawarkanPembaruan();
   }
 
-  /// Sekali tiap aplikasi dibuka, dan hanya di HP yang sudah tersambung ke
-  /// server. Gagalnya diam: yang membuka aplikasi sedang mau mencatat.
+  /// Saat aplikasi dibuka dan saat ia kembali ke depan: aplikasi yang jarang
+  /// ditutup tidak boleh ketinggalan kabar. Diperiksa paling sering tiap 15
+  /// menit, dan versi yang sama ditawarkan paling sering tiap jam. Gagalnya
+  /// diam, lalu dicoba lagi saat dibuka berikutnya: yang membuka aplikasi
+  /// sedang mau mencatat.
   Future<void> _tawarkanPembaruan() async {
+    final kini = Pembaruan.jam();
+    if (_sedangCek || (_cekPada != null && kini.difference(_cekPada!).inMinutes < 15)) return;
+    _sedangCek = true;
     try {
-      if (!(await Lokasi.keadaan()).tersambung) return;
       final r = await Pembaruan.cek();
-      if (r == null || !mounted) return;
+      // Layar lain sedang di atas (misalnya Pembaruan sendiri), atau
+      // aplikasinya baru terkunci: biarkan kesempatan berikutnya.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _cekPada = kini;
+      if (r == null) return;
+      final t = _tawar;
+      if (t != null && t.$1 == r.kode && kini.difference(t.$2).inMinutes < 60) return;
+      _tawar = (r.kode, kini);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 8),
+          // Yang bertombol menetap kalau tidak diminta pergi, dan pesan lain
+          // akan mengantre di belakangnya.
+          persist: false,
           content: Text('Versi ${r.versi} tersedia.'),
           action: SnackBarAction(
             label: 'Lihat',
@@ -97,7 +115,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
       );
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _sedangCek = false;
+    }
   }
 
   /// Hari ini = tanggal HP, disegarkan tiap aplikasi kembali ke depan.
@@ -106,6 +127,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (keadaan != AppLifecycleState.resumed || !mounted) return;
     Sinkron.minta(segera: true);
     unawaited(Lencana.segarkan());
+    unawaited(_tawarkanPembaruan());
     final hariIni = tanggalKunci(DateTime.now());
     if (widget.state.tanggal == hariIni) return;
     setState(() => widget.state.tanggal = hariIni);

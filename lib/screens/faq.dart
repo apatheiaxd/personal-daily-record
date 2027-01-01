@@ -70,7 +70,7 @@ const kFaq = <FaqButir>[
         'kebiasaan, jurnal, evaluasi, transkrip, dan chat memang tinggal di '
         'server itu; HP hanya menyimpan salinan terakhirnya.\n\n'
         'Selain itu internet hanya dipakai untuk rekam lokasi, AI, dan '
-        'pembaruan. Semuanya mati sampai kamu mengaturnya di Settings.\n\n'
+        'pembaruan. Semuanya mati sampai kamu masuk atau mengaturnya.\n\n'
         'Folder itu bisa kamu buka sendiri lewat kabel ke komputer. Tiap blok '
         'catatan punya folder di Data/Catatan, bernama sama dengan nama '
         'bloknya: teksnya berkas biasa, rekaman dan foto tersimpan apa adanya.',

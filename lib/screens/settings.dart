@@ -214,18 +214,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const AIScreen(),
           ),
 
-          // Pembaruannya datang dari server yang sama, jadi baru berguna
-          // sesudah HP tersambung.
-          if (_lokasi.tersambung) ...[
-            jarakSeksi,
-            Seksi('Pembaruan'),
-            _pintu(
-              'Versi baru diambil dari servermu.',
-              'Periksa pembaruan',
-              Icons.system_update_outlined,
-              PembaruanScreen(state: widget.state),
-            ),
-          ],
+          // Selalu ada: yang belum masuk diberi tahu caranya di layar itu.
+          jarakSeksi,
+          Seksi('Pembaruan'),
+          _pintu(
+            'Versi baru diambil dari servermu.',
+            'Periksa pembaruan',
+            Icons.system_update_outlined,
+            PembaruanScreen(state: widget.state),
+          ),
 
           jarakSeksi,
           Seksi('Kunci aplikasi'),

@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// Pembaruan aplikasi lewat server yang sama dengan rekam lokasi.
+/// Pembaruan aplikasi lewat server tempat HP ini masuk: cukup sesi web atau
+/// sambungan rekam lokasi, salah satu.
 ///
 /// Urutannya tetap: unduh, cocokkan sidik jari berkasnya, cadangkan catatan,
 /// baru serahkan ke pemasang Android. Pemiliknya yang menekan Pasang, dan
@@ -55,6 +56,9 @@ class Rilis {
 class Pembaruan {
   static const _ch = MethodChannel('workspace/native');
 
+  /// Diganti uji.
+  static DateTime Function() jam = DateTime.now;
+
   /// Rilis yang lebih baru daripada yang terpasang, atau null.
   static Future<Rilis?> cek() async {
     final Map<Object?, Object?>? m;
@@ -70,7 +74,8 @@ class Pembaruan {
     final kode = (m?['kode'] as num?)?.toInt() ?? 0;
     if (kode == 401) {
       throw const GalatPembaruan(
-        'HP ini belum disambungkan ke server. Sambungkan dulu di Rekam lokasi.',
+        'HP ini belum masuk ke servermu. Buka halaman web di sidebar, misalnya '
+        'Hari ini, lalu masuk.',
       );
     }
     if (kode != 200) throw GalatPembaruan('Server menolak (kode $kode).');

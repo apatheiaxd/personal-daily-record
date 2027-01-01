@@ -15,6 +15,8 @@ import 'package:workspace/screens/backup.dart';
 import 'package:workspace/screens/catatan.dart';
 import 'package:workspace/screens/lokasi.dart';
 import 'package:workspace/screens/pembaruan.dart';
+import 'package:workspace/screens/settings.dart';
+import 'package:workspace/shell.dart';
 import 'package:workspace/store.dart';
 import 'package:workspace/theme.dart';
 
@@ -399,6 +401,78 @@ void main() {
       }
       expect(find.textContaining('tidak dilanjutkan'), findsOneWidget);
       expect(panggilan.any((e) => e.startsWith('pembaruanPasang')), isFalse);
+      await t.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('kabar versi baru: saat dibuka dan saat kembali, tanpa rekam lokasi', (t) async {
+      var kini = DateTime(2027, 1, 1, 8);
+      Pembaruan.jam = () => kini;
+      addTearDown(() => Pembaruan.jam = DateTime.now);
+      lokasi['tersambung'] = false;
+      var mati = false;
+      khusus = (c) {
+        if (c.method != 'pembaruanCek') return null;
+        return mati ? throw PlatformException(code: 'jaringan') : rilis(2028);
+      };
+      int cek() => panggilan.where((e) => e.startsWith('pembaruanCek')).length;
+      Future<void> kembali(int menit) async {
+        kini = kini.add(Duration(minutes: menit));
+        for (final k in [
+          AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+          AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(k);
+        }
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+      }
+
+      Future<void> tutupKabar() async {
+        await t.pump(const Duration(seconds: 10));
+        await t.pump(const Duration(seconds: 2));
+        expect(find.text('Versi 8.3.3 tersedia.'), findsNothing);
+      }
+
+      await pasang(t, AppShell(state: AppState(tanggal: '2027-01-01'), onTema: () {}));
+      await t.pump(const Duration(seconds: 1));
+      expect(cek(), 1);
+      expect(find.text('Versi 8.3.3 tersedia.'), findsOneWidget);
+      await tutupKabar();
+
+      await kembali(5);
+      expect(cek(), 1, reason: 'baru saja diperiksa');
+      await kembali(15);
+      expect(cek(), 2);
+      expect(find.text('Versi 8.3.3 tersedia.'), findsNothing, reason: 'baru saja ditawarkan');
+      await kembali(61);
+      expect(cek(), 3);
+      expect(find.text('Versi 8.3.3 tersedia.'), findsOneWidget);
+      await tutupKabar();
+
+      // Gagal karena jaringan: dicoba lagi pada kesempatan berikutnya.
+      mati = true;
+      await kembali(61);
+      mati = false;
+      await kembali(1);
+      expect(cek(), 5);
+      expect(find.text('Versi 8.3.3 tersedia.'), findsOneWidget);
+      await t.tap(find.text('Lihat'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(PembaruanScreen), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('belum masuk: tombolnya tetap ada, caranya dijelaskan', (t) async {
+      lokasi['tersambung'] = false;
+      khusus = (c) => c.method == 'pembaruanCek' ? {'kode': 401, 'badan': '', 'terpasang': 2027} : null;
+      await pasang(t, SettingsScreen(state: AppState(tanggal: '2027-01-01'), onTema: () {}));
+      expect(find.text('Periksa pembaruan'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await pasang(t, PembaruanScreen(state: AppState(tanggal: '2027-01-01')));
+      expect(find.textContaining('belum masuk ke servermu'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
     });
 

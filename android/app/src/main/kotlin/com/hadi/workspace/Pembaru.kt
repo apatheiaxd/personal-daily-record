@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -18,23 +19,46 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Mengambil satu rilis dari server yang sama dengan rekam lokasi.
+ * Mengambil satu rilis dari server tempat HP ini masuk.
  *
  * Bagian ini tidak bergantung pada Android, jadi diuji di komputer.
  */
-class AmbilRilis(private val alamat: String, private val token: String) {
+class AmbilRilis(private val pintu: Pintu) {
+    /** [tanda] = isi kepala Authorization: tanda perangkat atau sesi web. */
+    class Pintu(val alamat: String, val tanda: String)
+
+    /** Server tidak mengenali tandanya (401). */
+    class Ditolak : IOException("kode 401")
+
+    companion object {
+        /**
+         * Coba [pintu] satu per satu sampai ada yang diterima. Tanda perangkat
+         * bisa sudah dicabut sementara sesi webnya masih berlaku, atau
+         * sebaliknya. Galat selain penolakan tidak disembunyikan.
+         */
+        fun <T> bergiliran(pintu: List<Pintu>, f: (AmbilRilis) -> T): T {
+            for (p in pintu) {
+                try {
+                    return f(AmbilRilis(p))
+                } catch (e: Ditolak) {
+                }
+            }
+            throw Ditolak()
+        }
+    }
+
     @Volatile
     var terunduh = 0L
         private set
 
     private fun buka(jalur: String): HttpURLConnection =
-        (URL(alamat.trimEnd('/') + jalur).openConnection() as HttpURLConnection).apply {
+        (URL(pintu.alamat.trimEnd('/') + jalur).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 30000
             // Token tidak boleh ikut ke alamat lain lewat pengalihan.
             instanceFollowRedirects = false
             useCaches = false
-            setRequestProperty("Authorization", "Perangkat $token")
+            setRequestProperty("Authorization", pintu.tanda)
         }
 
     /** Kode dan badan jawabannya apa adanya; dibaca di sisi Dart. */
@@ -42,6 +66,7 @@ class AmbilRilis(private val alamat: String, private val token: String) {
         val k = buka("/api/hp/versi")
         try {
             val kode = k.responseCode
+            if (kode == 401) throw Ditolak()
             return kode to if (kode == 200) k.inputStream.bufferedReader().use { it.readText() } else ""
         } finally {
             k.disconnect()
@@ -73,6 +98,7 @@ class AmbilRilis(private val alamat: String, private val token: String) {
             try {
                 if (mulai > 0) k.setRequestProperty("Range", "bytes=$mulai-")
                 val kode = k.responseCode
+                if (kode == 401) throw Ditolak()
                 val sambung = mulai > 0 && kode == 206 &&
                     k.getHeaderField("Content-Range")?.startsWith("bytes $mulai-") == true
                 if (kode != 200 && !sambung) {
@@ -129,20 +155,39 @@ object Pembaru {
     fun kodeTerpasang(c: Context): Long =
         PackageInfoCompat.getLongVersionCode(c.packageManager.getPackageInfo(c.packageName, 0))
 
-    fun cek(c: Context): Map<String, Any> {
+    /** Yang dimiliki HP ini: tanda perangkat dari Rekam lokasi, lalu sesi web. */
+    private fun pintu(c: Context): List<AmbilRilis.Pintu> {
+        val semua = mutableListOf<AmbilRilis.Pintu>()
         val token = LokasiSimpan.token(c)
         val alamat = LokasiSimpan.alamat(c)
-        if (token == null || alamat.isEmpty()) return mapOf("kode" to 401, "badan" to "", "terpasang" to kodeTerpasang(c))
-        val (kode, badan) = AmbilRilis(alamat, token).versi()
+        if (token != null && alamat.isNotEmpty()) semua += AmbilRilis.Pintu(alamat, "Perangkat $token")
+        try {
+            Brankas.baca(c, "sesi")?.let {
+                val j = JSONObject(it)
+                val a = j.optString("alamat")
+                val s = j.optString("sesi")
+                if (a.isNotEmpty() && s.isNotEmpty()) semua += AmbilRilis.Pintu(a, "Bearer $s")
+            }
+        } catch (e: Exception) {
+        }
+        return semua
+    }
+
+    fun cek(c: Context): Map<String, Any> {
+        val (kode, badan) = try {
+            AmbilRilis.bergiliran(pintu(c)) { it.versi() }
+        } catch (e: AmbilRilis.Ditolak) {
+            401 to ""
+        }
         return mapOf("kode" to kode, "badan" to badan, "terpasang" to kodeTerpasang(c))
     }
 
     fun unduh(c: Context, jalur: String, sha256: String, ukuran: Long): String {
-        val token = LokasiSimpan.token(c) ?: throw IOException("HP belum disambungkan")
-        val a = AmbilRilis(LokasiSimpan.alamat(c), token)
-        jalan = a
         try {
-            val f = a.unduh(jalur, sha256, ukuran, File(c.cacheDir, "pembaruan"))
+            val f = AmbilRilis.bergiliran(pintu(c)) {
+                jalan = it
+                it.unduh(jalur, sha256, ukuran, File(c.cacheDir, "pembaruan"))
+            }
             val info = c.packageManager.getPackageArchiveInfo(f.path, 0)
             if (info == null || info.packageName != c.packageName ||
                 PackageInfoCompat.getLongVersionCode(info) <= kodeTerpasang(c)

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faq.dart';
 import '../theme.dart';
 
-const kVersi = '9.5.0';
+const kVersi = '9.5.1';
 
 /// Riwayat versi, terbaru di atas.
 ///
@@ -13,6 +13,17 @@ const kVersi = '9.5.0';
 /// BERUBAH DARI SISI PEMAKAI — termasuk bug, karena bug yang disembunyikan
 /// membuat orang mengira dirinya yang salah pakai.
 const kRiwayat = <(String, String, List<String>)>[
+  // 9.5.1: satu perbaikan.
+  (
+    '9.5.1',
+    'Kabar versi baru tidak terlewat lagi',
+    [
+      'perbaikan: versi baru sekarang juga diperiksa saat kamu kembali ke '
+          'aplikasi, bukan hanya saat aplikasinya dibuka dari keadaan tertutup',
+      'pembaruan cukup dengan masuk ke web. Rekam lokasi tidak harus '
+          'tersambung, dan tombol Periksa pembaruan selalu ada di Settings',
+    ],
+  ),
   // 9.5.0: satu fitur sejak 9.4.2.
   (
     '9.5.0',

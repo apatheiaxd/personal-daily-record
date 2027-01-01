@@ -26,7 +26,7 @@ class AmbilRilisTest {
         server = ServerUji { m ->
             val r = m.kepala["range"]
             rentang.add(r)
-            if (m.kepala["authorization"] != "Perangkat rahasia-uji") {
+            if (m.kepala["authorization"] !in setOf("Perangkat rahasia-uji", "Bearer sesi-uji")) {
                 Balas(401)
             } else if (kode != 0) {
                 Balas(kode, kepala = mapOf("Location" to "/lain"))
@@ -40,7 +40,7 @@ class AmbilRilisTest {
                 )
             }
         }
-        a = AmbilRilis(server.alamat, "rahasia-uji")
+        a = AmbilRilis(pintu("Perangkat rahasia-uji"))
     }
 
     @After
@@ -48,6 +48,8 @@ class AmbilRilisTest {
         server.tutup()
         folder.deleteRecursively()
     }
+
+    private fun pintu(tanda: String) = AmbilRilis.Pintu(server.alamat, tanda)
 
     private fun gagal(f: () -> Unit) {
         try {
@@ -73,6 +75,34 @@ class AmbilRilisTest {
         val f = a.unduh("/api/hp/unduh/8.3.2", sidik, isi.size.toLong(), folder)
         assertEquals(listOf<String?>("bytes=100000-"), rentang)
         assertArrayEquals(isi, f.readBytes())
+    }
+
+    @Test
+    fun sesiWebDipakaiKalauTandaPerangkatDicabut() {
+        val dicabut = pintu("Perangkat sudah-dicabut")
+        val sesi = pintu("Bearer sesi-uji")
+        assertEquals(200, AmbilRilis.bergiliran(listOf(dicabut, sesi)) { it.versi() }.first)
+        assertEquals(200, AmbilRilis.bergiliran(listOf(sesi)) { it.versi() }.first)
+        // Yang sudah terunduh separuh tidak hilang oleh pintu yang ditolak.
+        folder.mkdirs()
+        File(folder, "$sidik.part").writeBytes(isi.copyOf(100_000))
+        rentang.clear()
+        val f = AmbilRilis.bergiliran(listOf(dicabut, sesi)) {
+            it.unduh("/api/hp/unduh/8.3.2", sidik, isi.size.toLong(), folder)
+        }
+        assertEquals(listOf<String?>("bytes=100000-", "bytes=100000-"), rentang)
+        assertArrayEquals(isi, f.readBytes())
+    }
+
+    @Test
+    fun semuaDitolakAtauBelumMasuk() {
+        for (p in listOf(emptyList(), listOf(pintu("Bearer basi")))) {
+            try {
+                AmbilRilis.bergiliran(p) { it.versi() }
+                fail("seharusnya ditolak")
+            } catch (e: AmbilRilis.Ditolak) {
+            }
+        }
     }
 
     @Test

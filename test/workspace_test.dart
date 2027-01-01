@@ -4620,11 +4620,11 @@ menghapusnya sendiri lewat file manager kapan saja.
       expect(backup, isNot(contains('bacaKoleksiMentah')));
     });
 
-    test('V8-4 versi 9.5.0+31 di pubspec dan About; riwayat 9.5.0 paling '
+    test('V8-4 versi 9.5.1+32 di pubspec dan About; riwayat 9.5.1 paling '
         'atas', () {
-      expect(baca('pubspec.yaml'), contains('version: 9.5.0+31'));
-      expect(kVersi, '9.5.0');
-      expect(kRiwayat.first.$1, '9.5.0');
+      expect(baca('pubspec.yaml'), contains('version: 9.5.1+32'));
+      expect(kVersi, '9.5.1');
+      expect(kRiwayat.first.$1, '9.5.1');
     });
 
     test('V8-5 Android: receiver pengingat, sholat, task, dan boot dicabut; '
